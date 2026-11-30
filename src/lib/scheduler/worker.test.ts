@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { parse } from "jsonc-parser";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { EU_WITHDRAWAL_ENABLED } from "@/constants";
 import { APP_KV_PREFIXES } from "@/constants/kv-prefixes";
+import { ADMIN_ALERT_DEDUPE_WINDOWS } from "@/lib/admin-alerts/alert-rules";
 import { OAUTH_MAINTENANCE_INTERVAL_MINUTES } from "@/constants/oauth";
 import {
   EMAIL_TEMPLATE_TYPES,
@@ -13,11 +18,13 @@ const {
   dispatchScheduledJobsToQueueMock,
   pruneExpiredUnverifiedCimdOAuthAppsMock,
   purgeExpiredOAuthDataMock,
+  recordAdminAlertMock,
   recoverStalledWithdrawalsMock,
   renewVerifiedOAuthClientsMock,
   runScheduledJobMock,
   settleStaleTrialReservationsMock,
 } = vi.hoisted(() => ({
+  recordAdminAlertMock: vi.fn(async () => undefined),
   recoverStalledWithdrawalsMock: vi.fn(),
   dispatchScheduledJobsToQueueMock: vi.fn(),
   pruneExpiredUnverifiedCimdOAuthAppsMock: vi.fn(),
@@ -69,6 +76,8 @@ vi.mock("@/lib/scheduler/job-handlers", () => ({
   runScheduledJob: runScheduledJobMock,
 }));
 
+vi.mock("@/lib/admin-alerts/record-admin-alert", () => ({ recordAdminAlert: recordAdminAlertMock }));
+
 // The cron's maintenance sweeps are lazy `import()`s of server-only graphs: unmocked they throw
 // under plain Vitest and the entrypoint's catch swallows it, so the branch would look covered
 // while never running. Mocking the exact specifiers is what makes the assertions below real.
@@ -92,9 +101,11 @@ const BILLING_ENV_KEYS = [
   "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
 ] as const;
 
-const { handleSchedulerCron, handleSchedulerQueue } = await import("@/lib/scheduler/worker");
+const { SCHEDULER_QUEUE_MAX_RETRIES, handleSchedulerCron, handleSchedulerQueue } = await import("@/lib/scheduler/worker");
 
 const JOB_SPAN_NAME = "app.scheduler.job";
+// The queue drops a message after attempt `max_retries + 1`, so that attempt is the last one.
+const QUEUE_MAX_RETRIES = readQueueMaxRetries();
 const MAINTENANCE_SPAN_NAME = "app.scheduler.maintenance";
 const OUTCOME_ATTRIBUTE = "app.scheduler.outcome";
 const TASK_ATTRIBUTE = "app.scheduler.task";
@@ -437,6 +448,68 @@ describe("scheduler worker", () => {
     consoleError.mockRestore();
   });
 
+  test("a failed job on its last attempt records scheduled_job_failed for its job type", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const message = createMessage({ attempts: QUEUE_MAX_RETRIES + 1, runAt: new Date(Date.now() - 1000) });
+    runScheduledJobMock.mockRejectedValueOnce(new Error("database unavailable"));
+
+    await handleSchedulerQueue({ messages: [message] } as unknown as MessageBatch<ScheduledQueueMessage>);
+
+    expect(recordAdminAlertMock).toHaveBeenCalledWith({
+      kind: "scheduled_job_failed",
+      subjectId: SCHEDULED_JOB_TYPES.CMS_PUBLISH_ENTRY,
+      details: { jobType: SCHEDULED_JOB_TYPES.CMS_PUBLISH_ENTRY, attempts: QUEUE_MAX_RETRIES + 1 },
+      dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
+    });
+    vi.mocked(console.error).mockRestore();
+  });
+
+  test("a failed email job on its last attempt records email_send_failed for its template", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const message = createMessage({
+      attempts: QUEUE_MAX_RETRIES + 1,
+      body: {
+        type: SCHEDULED_JOB_TYPES.EMAIL_SEND,
+        payload: {
+          to: "person@example.com",
+          template: EMAIL_TEMPLATE_TYPES.PASSWORD_RESET,
+          locale: "en",
+          data: { resetToken: "token", username: "person" },
+        },
+      },
+      runAt: new Date(Date.now() - 1000),
+    });
+    runScheduledJobMock.mockRejectedValueOnce(new Error("email provider unavailable"));
+
+    await handleSchedulerQueue({ messages: [message] } as unknown as MessageBatch<ScheduledQueueMessage>);
+
+    expect(recordAdminAlertMock).toHaveBeenCalledOnce();
+    expect(recordAdminAlertMock).toHaveBeenCalledWith({
+      kind: "email_send_failed",
+      subjectId: null,
+      occurrenceId: EMAIL_TEMPLATE_TYPES.PASSWORD_RESET,
+      details: { template: EMAIL_TEMPLATE_TYPES.PASSWORD_RESET, attempts: QUEUE_MAX_RETRIES + 1 },
+      dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
+    });
+    vi.mocked(console.error).mockRestore();
+  });
+
+  test("the last-attempt rule uses the max_retries of wrangler.jsonc", () => {
+    expect(SCHEDULER_QUEUE_MAX_RETRIES).toBe(QUEUE_MAX_RETRIES);
+  });
+
+  test("a failed job that the queue will retry records no alert", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const message = createMessage({ attempts: QUEUE_MAX_RETRIES, runAt: new Date(Date.now() - 1000) });
+    runScheduledJobMock.mockRejectedValueOnce(new Error("database unavailable"));
+
+    await handleSchedulerQueue({ messages: [message] } as unknown as MessageBatch<ScheduledQueueMessage>);
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(recordAdminAlertMock).not.toHaveBeenCalled();
+    vi.mocked(console.error).mockRestore();
+  });
+
   describe("spans", () => {
     test("a deferred message records its job type, attempts, and outcome", async () => {
       vi.useFakeTimers();
@@ -582,3 +655,21 @@ describe("scheduler worker", () => {
     });
   });
 });
+
+/** The `max_retries` of the consumer of the `SCHEDULER_QUEUE` queue, so the tests follow a fork. */
+function readQueueMaxRetries(): number {
+  const config = parse(readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8")) as {
+    queues?: {
+      producers?: Array<{ binding?: string; queue?: string }>;
+      consumers?: Array<{ queue?: string; max_retries?: number }>;
+    };
+  };
+  const queueName = config.queues?.producers?.find((producer) => producer.binding === "SCHEDULER_QUEUE")?.queue;
+  const maxRetries = config.queues?.consumers?.find((consumer) => consumer.queue === queueName)?.max_retries;
+
+  if (queueName === undefined || maxRetries === undefined) {
+    throw new Error("wrangler.jsonc has no max_retries for the SCHEDULER_QUEUE consumer");
+  }
+
+  return maxRetries;
+}

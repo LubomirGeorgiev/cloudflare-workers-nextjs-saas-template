@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, count, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, count, gt, inArray, isNull, lt, type SQL } from "drizzle-orm";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { CMS_ENTRY_VERSION_HISTORY_LIMIT, CMS_IMAGES_BASE_PATH } from "@/constants";
 import { CACHE_TAGS } from "@/constants/cache-tags";
@@ -21,11 +22,13 @@ import {
 } from "@/constants/retention";
 import { getDB } from "@/db";
 import {
+  adminAlertTable,
   apiKeyTable,
   cmsEntryVersionTable,
   cmsMediaTable,
   teamInvitationTable,
 } from "@/db/schema";
+import { isExpiredAdminAlert } from "@/lib/admin-alerts/admin-alerts";
 import { deleteApiKeysByIds } from "@/lib/api-keys/delete-api-keys";
 import { isDeadApiKey } from "@/lib/api-keys/liveness";
 import { pruneCmsEntryVersions } from "@/lib/cms/entry/version-history";
@@ -53,36 +56,20 @@ export async function purgeExpiredApiKeys(now = new Date()): Promise<number> {
  * Keep accepted invitations: each one records a join and stays as long as the team.
  */
 export async function purgeExpiredTeamInvitations(now = new Date()): Promise<number> {
-  const db = getDB();
-  const isDeadPending = and(
-    isNull(teamInvitationTable.acceptedAt),
-    lt(teamInvitationTable.expiresAt, now),
-  );
+  return deleteMatchingRows({
+    table: teamInvitationTable,
+    idColumn: teamInvitationTable.id,
+    isExpired: and(isNull(teamInvitationTable.acceptedAt), lt(teamInvitationTable.expiresAt, now)),
+  });
+}
 
-  const candidates = await db
-    .select({ id: teamInvitationTable.id })
-    .from(teamInvitationTable)
-    .where(isDeadPending)
-    .limit(RETENTION_SWEEP_PAGE_SIZE);
-
-  if (candidates.length === 0) {
-    return 0;
-  }
-
-  let deletedCount = 0;
-
-  // A failed chunk aborts the run and is not retried here. The predicate selects it again on the
-  // next run, so the only cost is a delay of one interval.
-  for (const batch of chunk({ items: candidates, size: RETENTION_DELETE_BATCH_SIZE })) {
-    const deleted = await db
-      .delete(teamInvitationTable)
-      .where(and(inArray(teamInvitationTable.id, batch.map((row) => row.id)), isDeadPending))
-      .returning({ id: teamInvitationTable.id });
-
-    deletedCount += deleted.length;
-  }
-
-  return deletedCount;
+/** Delete admin alerts past their retention. The rule is `isExpiredAdminAlert`. */
+export async function purgeExpiredAdminAlerts(now = new Date()): Promise<number> {
+  return deleteMatchingRows({
+    table: adminAlertTable,
+    idColumn: adminAlertTable.id,
+    isExpired: isExpiredAdminAlert({ now }),
+  });
 }
 
 /**
@@ -110,6 +97,41 @@ export async function purgeExcessCmsEntryVersions(): Promise<number> {
   console.info(`purgeExcessCmsEntryVersions: pruned the history of ${backlogged.length} entries`);
 
   return backlogged.length;
+}
+
+/**
+ * Deletes one page of the rows that `isExpired` selects, in chunks. Each DELETE repeats the
+ * predicate: D1 has no transactions, so a row can change between the read and the delete.
+ */
+async function deleteMatchingRows({
+  table,
+  idColumn,
+  isExpired,
+}: {
+  table: SQLiteTable;
+  idColumn: SQLiteColumn;
+  isExpired: SQL | undefined;
+}): Promise<number> {
+  const db = getDB();
+  const candidates = await db
+    .select({ id: idColumn })
+    .from(table)
+    .where(isExpired)
+    .limit(RETENTION_SWEEP_PAGE_SIZE);
+
+  let deletedCount = 0;
+
+  // A failed chunk aborts the run and is not retried here. The predicate selects it again on the
+  // next run, so the only cost is a delay of one interval.
+  for (const batch of chunk({ items: candidates, size: RETENTION_DELETE_BATCH_SIZE })) {
+    const result = await db
+      .delete(table)
+      .where(and(inArray(idColumn, batch.map((row) => row.id)), isExpired));
+
+    deletedCount += result.meta.changes;
+  }
+
+  return deletedCount;
 }
 
 // Fails toward the top of the bucket. An unreadable cursor only costs the run its resume point, and

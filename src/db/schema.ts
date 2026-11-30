@@ -19,6 +19,12 @@ import type { CollectionsUnion } from "../../cms.config";
 import { createRandomId } from "@/utils/random-token";
 import type { BlockedEmailKind } from "@/utils/email-pattern";
 import { BAN_REASON_MAX_LENGTH, BLOCKED_EMAIL_REASON_MAX_LENGTH } from "@/constants";
+import type {
+  AdminAlertDetails,
+  AdminAlertKind,
+  AdminAlertSeverity,
+  AdminAlertSubjectType,
+} from "@/lib/admin-alerts/alert-kinds";
 
 const roleTuple = Object.values(ROLES_ENUM) as [string, ...string[]];
 
@@ -139,6 +145,37 @@ export const bannedEmailTable = sqliteTable("banned_email", {
 }, (table) => ([
   uniqueIndex('banned_email_kind_value_unique').on(table.kind, table.value),
   index('banned_email_created_at_idx').on(table.createdAt),
+]));
+
+// Actionable errors and warnings that staff read in the admin panel. Not a log store: one row per
+// `dedupeKey`, and a repeat adds to `count` and reopens the row (src/lib/admin-alerts/).
+export const adminAlertTable = sqliteTable("admin_alert", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(() => `aal_${createRandomId()}`).notNull(),
+  // Plain text, not an enum: a SQLite CHECK constraint would force a table rebuild to extend the set.
+  kind: text({ length: 100 }).$type<AdminAlertKind>().notNull(),
+  severity: text({ length: 20 }).$type<AdminAlertSeverity>().notNull(),
+  dedupeKey: text({ length: 600 }).notNull(),
+  subjectType: text({ length: 50 }).$type<AdminAlertSubjectType>().notNull(),
+  subjectId: text({ length: 255 }),
+  teamId: text({ length: 255 }),
+  count: integer().notNull(),
+  firstSeenAt: integer({ mode: "timestamp" }).notNull(),
+  lastSeenAt: integer({ mode: "timestamp" }).notNull(),
+  readAt: integer({ mode: "timestamp" }),
+  // Plain text rather than an FK: a deleted admin must not block the write.
+  readByUserId: text({ length: 255 }),
+  // Numbers and short codes only, never user content or error text.
+  details: text({ mode: "json" }).$type<AdminAlertDetails>(),
+}, (table) => ([
+  uniqueIndex("admin_alert_dedupe_key_unique").on(table.dedupeKey),
+  // The list order: unread first, then newest `lastSeenAt`. The retention sweep uses them too.
+  index("admin_alert_read_at_last_seen_at_idx").on(table.readAt, table.lastSeenAt),
+  index("admin_alert_severity_read_at_last_seen_at_idx").on(table.severity, table.readAt, table.lastSeenAt),
+  index("admin_alert_team_id_idx").on(table.teamId),
 ]));
 
 export const passKeyCredentialTable = sqliteTable("passkey_credential", {
@@ -591,6 +628,7 @@ export const cmsEntryTagTable = sqliteTable("cms_entry_tag", {
 ]));
 
 const relationSchema = {
+  adminAlertTable,
   apiKeyTable,
   bannedEmailTable,
   cmsNavigationItemTable,
@@ -937,3 +975,5 @@ export type ScheduledJob = InferSelectModel<typeof scheduledJobTable>;
 export type UserBanEvent = InferSelectModel<typeof userBanEventTable>;
 // oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
 export type BannedEmail = InferSelectModel<typeof bannedEmailTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type AdminAlert = InferSelectModel<typeof adminAlertTable>;

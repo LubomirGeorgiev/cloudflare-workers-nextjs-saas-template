@@ -7,6 +7,11 @@ import {
 } from "@/constants";
 import { EDGE_HTML_ZONE_PURGE_OUTCOME } from "@/constants/edge-html-cache";
 import { collectionSchema } from "@/../cms.config";
+import { ADMIN_ALERT_SEVERITIES, ADMIN_ALERT_SUBJECT_TYPES } from "@/lib/admin-alerts/alert-kinds";
+import {
+  ADMIN_ALERT_LIST_DEFAULT_LIMIT,
+  ADMIN_ALERT_LIST_MAX_LIMIT,
+} from "@/lib/admin-alerts/alert-rules";
 import { maxString, minMaxString, v } from "@/lib/validation";
 import {
   booleanQueryField,
@@ -14,6 +19,7 @@ import {
   isoDateSchema,
   nullableIsoDateSchema,
 } from "@/schemas/api/common.schema";
+import { adminAlertListFilterFields, markAdminAlertReadSchema } from "@/schemas/admin-alerts.schema";
 import { banDecisionFields } from "@/schemas/admin-users.schema";
 import { createBlockedEmailFields } from "@/schemas/admin-blocked-emails.schema";
 import { idField } from "@/schemas/fields";
@@ -284,4 +290,65 @@ export const adminSetTeamLimitOverridesBodySchema = v.object({
   hideFromCustomer: v.optional(v.boolean(), false),
   // Written to the audit log line with the change.
   reason: minMaxString({ min: 1, max: BAN_REASON_MAX_LENGTH }),
+});
+
+// ---------------------------------------------------------------------------
+// Admin alerts. The filters are `adminAlertListFilterFields`. Only `limit` is here: a query
+// string carries a number as text.
+// ---------------------------------------------------------------------------
+
+export const adminListAlertsQuerySchema = v.object({
+  ...adminAlertListFilterFields,
+  limit: integerQueryField({
+    min: 1,
+    max: ADMIN_ALERT_LIST_MAX_LIMIT,
+    fallback: ADMIN_ALERT_LIST_DEFAULT_LIMIT,
+  }),
+});
+
+export const adminMarkAlertReadParamSchema = v.object({
+  alertId: markAdminAlertReadSchema.entries.alertId,
+});
+
+export const adminMarkAlertReadBodySchema = v.strictObject({
+  count: v.pipe(
+    markAdminAlertReadSchema.entries.count,
+    v.description("The `count` of the alert as you saw it in adminListAlerts."),
+  ),
+});
+
+export const adminAlertSchema = v.object({
+  id: v.string(),
+  // A string, not a picklist: a stored row can keep a kind that the registry no longer has.
+  kind: v.string(),
+  severity: v.picklist(Object.values(ADMIN_ALERT_SEVERITIES)),
+  title: v.string(),
+  subjectType: v.picklist(Object.values(ADMIN_ALERT_SUBJECT_TYPES)),
+  subjectId: v.nullable(v.string()),
+  teamId: v.nullable(v.string()),
+  count: v.number(),
+  firstSeenAt: isoDateSchema,
+  lastSeenAt: isoDateSchema,
+  readAt: nullableIsoDateSchema,
+  details: v.nullable(v.record(v.string(), v.union([v.number(), v.string()]))),
+  adminUrl: v.string(),
+});
+
+export const adminAlertListSchema = v.object({
+  alerts: v.array(adminAlertSchema),
+  nextCursor: v.nullable(v.string()),
+});
+
+export const adminAlertUnreadCountSchema = v.object({
+  total: v.number(),
+  errors: v.number(),
+});
+
+export const adminMarkAlertReadResultSchema = v.object({
+  id: v.string(),
+  alreadyRead: v.boolean(),
+});
+
+export const adminMarkAllAlertsReadResultSchema = v.object({
+  markedCount: v.number(),
 });

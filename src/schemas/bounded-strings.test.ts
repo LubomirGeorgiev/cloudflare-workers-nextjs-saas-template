@@ -9,6 +9,9 @@ import {
   updateApiKeyScopesBodySchema,
 } from "@/schemas/api/api-keys.schema";
 import {
+  adminListAlertsQuerySchema,
+  adminMarkAlertReadBodySchema,
+  adminMarkAlertReadParamSchema,
   adminSetTeamLimitOverridesBodySchema,
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,
@@ -38,6 +41,9 @@ const serviceSchemaModules = import.meta.glob("../lib/cms/entry/schemas.ts", {
 // Every other schema an API route validates (`createTeamSchema`, `removeMemberSchema`,
 // `userSettingsSchema`, `createApiKeySchema`, ...) is shared with a form and already covered.
 const apiRequestSchemas: Record<string, unknown> = {
+  adminListAlertsQuerySchema,
+  adminMarkAlertReadBodySchema,
+  adminMarkAlertReadParamSchema,
   adminSetTeamLimitOverridesBodySchema,
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,

@@ -44,6 +44,11 @@ export function preconditionFailedResponse(description: string): ResponsesWithRe
   return { [PROBLEM_BY_CODE.PRECONDITION_FAILED.status]: problemResponse(description) };
 }
 
+/** For an operation that refuses because the resource changed after the caller read it. */
+export function conflictResponse(description: string): ResponsesWithResolver {
+  return { [PROBLEM_BY_CODE.CONFLICT.status]: problemResponse(description) };
+}
+
 // Added to every authenticated operation, so agents can read the possible errors. Keyed by problem
 // code, so the status numbers come from the catalog. These texts describe a status, not one error.
 const COMMON_ERROR_DESCRIPTIONS = {

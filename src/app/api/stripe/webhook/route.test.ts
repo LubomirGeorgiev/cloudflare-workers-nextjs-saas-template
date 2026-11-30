@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { STRIPE_WEBHOOK_BODY_MAX_BYTES } from "@/constants";
+import { ADMIN_ALERT_DEDUPE_WINDOWS } from "@/lib/admin-alerts/alert-rules";
 import { STRIPE_EVENT_RESULT } from "@/utils/stripe-webhook-handler";
 
 const WEBHOOK_SPAN_NAME = "app.stripe.webhook";
@@ -14,6 +15,7 @@ const {
   constructEventMock,
   enteredSpans,
   reconcileMock,
+  recordAdminAlertMock,
   recordSpanExceptionMock,
   retrieveSubscriptionMock,
   spanAttributes,
@@ -21,6 +23,7 @@ const {
   constructEventMock: vi.fn(),
   enteredSpans: [] as string[],
   reconcileMock: vi.fn(),
+  recordAdminAlertMock: vi.fn(async () => true),
   recordSpanExceptionMock: vi.fn(),
   retrieveSubscriptionMock: vi.fn(),
   spanAttributes: new Map<string, unknown>(),
@@ -57,7 +60,15 @@ vi.mock("@/lib/stripe", () => ({
 }));
 
 vi.mock("@/utils/team-subscription", () => ({
+  findTeamByStripeCustomerId: vi.fn(),
   reconcileTeamFromSubscription: reconcileMock,
+}));
+
+vi.mock("@/lib/admin-alerts/record-admin-alert", () => ({ recordAdminAlert: recordAdminAlertMock }));
+vi.mock("@/utils/run-in-background", () => ({
+  runInBackground: ({ promise }: { promise: Promise<unknown> }) => {
+    void promise;
+  },
 }));
 
 const { POST } = await import("./route");
@@ -169,6 +180,22 @@ describe("Stripe webhook span", () => {
     expect(reconcileMock).not.toHaveBeenCalled();
     expect(spanAttributes.get(OUTCOME_ATTRIBUTE)).toBe("handler_error");
     expect(recordSpanExceptionMock).toHaveBeenCalledWith(expect.objectContaining({ error: failure }));
+    expect(recordAdminAlertMock).toHaveBeenCalledWith({
+      kind: "stripe_webhook_failed",
+      subjectId: null,
+      occurrenceId: HANDLED_EVENT_TYPE,
+      details: { eventType: HANDLED_EVENT_TYPE },
+      dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
+    });
+  });
+
+  test("records no webhook failure alert when the handler succeeds", async () => {
+    constructEventMock.mockResolvedValue(buildEvent(HANDLED_EVENT_TYPE));
+    retrieveSubscriptionMock.mockResolvedValue({ id: "sub_1" });
+
+    await POST(signedRequest());
+
+    expect(recordAdminAlertMock).not.toHaveBeenCalled();
   });
 });
 

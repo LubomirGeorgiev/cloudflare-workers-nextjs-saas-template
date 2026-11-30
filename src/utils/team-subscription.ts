@@ -404,6 +404,11 @@ export async function markUserTrialUsed(userId: string): Promise<void> {
     .where(and(eq(userTable.id, userId), isNull(userTable.trialUsedAt)));
 }
 
+/** The team that owns a Stripe customer. The webhook handlers map a customer to a team with this. */
+export async function findTeamByStripeCustomerId(stripeCustomerId: string): Promise<Team | undefined> {
+  return getDB().query.teamTable.findFirst({ where: { stripeCustomerId } });
+}
+
 interface ReconcileParams {
   // A fresh subscription snapshot fetched from Stripe (source of truth).
   subscription: Stripe.Subscription;
@@ -436,9 +441,7 @@ export async function reconcileTeamFromSubscription({
   }
 
   if (!team && subscriptionCustomerId) {
-    team = await db.query.teamTable.findFirst({
-      where: { stripeCustomerId: subscriptionCustomerId },
-    });
+    team = await findTeamByStripeCustomerId(subscriptionCustomerId);
   }
 
   if (!team) {

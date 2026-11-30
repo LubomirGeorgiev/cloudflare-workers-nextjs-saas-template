@@ -45,7 +45,7 @@ import { teamTable, teamMembershipTable, userTable } from "@/db/schema";
 import {
   handleStripeEvent,
   STRIPE_EVENT_RESULT,
-  type StripeSubscriptionFetcher,
+  type StripeWebhookClient,
 } from "@/utils/stripe-webhook-handler";
 import { CURRENT_SESSION_VERSION, type KVSession } from "@/utils/kv-session";
 import {
@@ -185,22 +185,28 @@ function makeInvoiceEvent(type: string, subscriptionId: string): Stripe.Event {
 }
 
 // A fake Stripe client that always returns the given subscription snapshot on retrieve.
-function fakeStripe(subscription: Stripe.Subscription): StripeSubscriptionFetcher {
+function fakeStripe(subscription: Stripe.Subscription): StripeWebhookClient {
   return {
     subscriptions: {
       retrieve: async () => subscription,
+    },
+    charges: {
+      retrieve: async () => {
+        throw new Error("unexpected Stripe charge fetch");
+      },
     },
   };
 }
 
 // A fake Stripe client that fails the test if the handler fetches at all.
-function rejectingStripe(): StripeSubscriptionFetcher {
+function rejectingStripe(): StripeWebhookClient {
+  const reject = async (): Promise<never> => {
+    throw new Error("unexpected Stripe fetch");
+  };
+
   return {
-    subscriptions: {
-      retrieve: async () => {
-        throw new Error("unexpected Stripe fetch");
-      },
-    },
+    subscriptions: { retrieve: reject },
+    charges: { retrieve: reject },
   };
 }
 

@@ -61,6 +61,7 @@ export function NavMain({
                     {item.icon && <item.icon />}
                     <span>{itemLabel}</span>
                 </SidebarMenuButton>
+                {item.badge}
               </SidebarMenuItem>
             )
           }

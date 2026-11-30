@@ -4,6 +4,8 @@ import {
   R2_ORPHAN_SWEEP_ENABLED,
   RETENTION_SWEEP_INTERVAL_MINUTES,
 } from "@/constants/retention";
+import { ADMIN_ALERT_DEDUPE_WINDOWS } from "@/lib/admin-alerts/alert-rules";
+import { recordAdminAlert, type RecordAdminAlertParams } from "@/lib/admin-alerts/record-admin-alert";
 import { claimPacedRun } from "@/lib/scheduler/paced-run";
 import { dispatchScheduledJobsToQueue, getSchedulerQueueDelayLimitSeconds } from "@/lib/scheduler/scheduler";
 import { runScheduledJob } from "@/lib/scheduler/job-handlers";
@@ -20,6 +22,11 @@ const RETENTION_TASK = "retention";
 const EU_WITHDRAWAL_RECOVERY_TASK = "eu_withdrawal_recovery";
 // A dropped resume chain waits at most one day plus its stall time, far inside the art. 13 deadline.
 const EU_WITHDRAWAL_RECOVERY_INTERVAL_MINUTES = 24 * 60;
+
+// Keep equal to `max_retries` of the queue consumer in wrangler.jsonc (a test checks this). The
+// runtime cannot read it. The queue drops a message after attempt `max_retries + 1`.
+// oxlint-disable-next-line project/no-unused-module-exports -- exported for the wrangler.jsonc check.
+export const SCHEDULER_QUEUE_MAX_RETRIES = 5;
 
 const JOB_SPAN_NAME = "app.scheduler.job";
 const MAINTENANCE_SPAN_NAME = "app.scheduler.maintenance";
@@ -49,6 +56,7 @@ const MAINTENANCE_OUTCOME = {
 // Span values for `app.scheduler.task`, each with the label the failure log has always used.
 const MAINTENANCE_TASK_LABELS = {
   excess_cms_version_purge: "excess CMS version history purge",
+  expired_admin_alert_purge: "expired admin alert purge",
   expired_api_key_purge: "expired API key purge",
   expired_team_invitation_purge: "expired team invitation purge",
   oauth_expired_cimd_prune: "OAuth expired CIMD mirror pruning",
@@ -80,6 +88,10 @@ function getRetryDelaySeconds(attempts: number): number {
   const baseDelaySeconds = 30;
   const delaySeconds = baseDelaySeconds * Math.max(1, attempts);
   return Math.min(delaySeconds, getSchedulerQueueDelayLimitSeconds());
+}
+
+function isLastQueueAttempt(attempts: number): boolean {
+  return attempts > SCHEDULER_QUEUE_MAX_RETRIES;
 }
 
 function getSecondsUntilRunAt(runAt: string): number {
@@ -244,6 +256,7 @@ async function runRetentionMaintenance({ env, now }: { env: Env; now: Date }): P
 
       const {
         purgeExcessCmsEntryVersions,
+        purgeExpiredAdminAlerts,
         purgeExpiredApiKeys,
         purgeExpiredTeamInvitations,
         purgeOrphanedR2Objects,
@@ -255,6 +268,10 @@ async function runRetentionMaintenance({ env, now }: { env: Env; now: Date }): P
         runMaintenanceTask({
           task: "expired_team_invitation_purge",
           run: () => purgeExpiredTeamInvitations(now),
+        }),
+        runMaintenanceTask({
+          task: "expired_admin_alert_purge",
+          run: () => purgeExpiredAdminAlerts(now),
         }),
         // The write path caps history per save, so this only drains entries left over the cap by a
         // save that predates the cap or by a prune that failed post-commit.
@@ -344,6 +361,11 @@ async function processSchedulerMessage({
     });
     recordSpanException({ span, error });
 
+    // Only the last attempt alerts: an earlier failure can still succeed on a retry.
+    if (isLastQueueAttempt(message.attempts)) {
+      await recordAdminAlert(selectFailedJobAlert(message));
+    }
+
     message.retry({
       delaySeconds: getRetryDelaySeconds(message.attempts),
     });
@@ -351,23 +373,57 @@ async function processSchedulerMessage({
   }
 }
 
-// Reads the payload defensively: it is unvalidated here, and a throw would skip the retry below.
 function getJobSpanAttributes(message: Message<ScheduledQueueMessage>): Record<string, string | number> {
-  const { payload, type } = message.body as { payload?: unknown; type?: unknown };
+  const { jobType, emailTemplate } = readJobLabels(message);
   const attributes: Record<string, string | number> = {
-    [JOB_TYPE_ATTRIBUTE]: toKnownValue({ value: type, known: KNOWN_JOB_TYPES }),
+    [JOB_TYPE_ATTRIBUTE]: jobType,
     [ATTEMPTS_ATTRIBUTE]: message.attempts,
   };
 
-  if (type === SCHEDULED_JOB_TYPES.EMAIL_SEND) {
-    const template = typeof payload === "object" && payload !== null && "template" in payload
-      ? payload.template
-      : undefined;
-
-    attributes[EMAIL_TEMPLATE_ATTRIBUTE] = toKnownValue({ value: template, known: KNOWN_EMAIL_TEMPLATES });
+  if (emailTemplate !== null) {
+    attributes[EMAIL_TEMPLATE_ATTRIBUTE] = emailTemplate;
   }
 
   return attributes;
+}
+
+// An email send has no user id in its payload, so its alert is one row for each template and day.
+function selectFailedJobAlert(message: Message<ScheduledQueueMessage>): RecordAdminAlertParams {
+  const { jobType, emailTemplate } = readJobLabels(message);
+
+  if (emailTemplate !== null) {
+    return {
+      kind: "email_send_failed",
+      subjectId: null,
+      occurrenceId: emailTemplate,
+      details: { template: emailTemplate, attempts: message.attempts },
+      dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
+    };
+  }
+
+  return {
+    kind: "scheduled_job_failed",
+    subjectId: jobType,
+    details: { jobType, attempts: message.attempts },
+    dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
+  };
+}
+
+// Reads the payload defensively: it is unvalidated here, and a throw would skip the retry below.
+// `emailTemplate` is null for a job that is not an email send.
+function readJobLabels(message: Message<ScheduledQueueMessage>): { jobType: string; emailTemplate: string | null } {
+  const { payload, type } = message.body as { payload?: unknown; type?: unknown };
+  const jobType = toKnownValue({ value: type, known: KNOWN_JOB_TYPES });
+
+  if (type !== SCHEDULED_JOB_TYPES.EMAIL_SEND) {
+    return { jobType, emailTemplate: null };
+  }
+
+  const template = typeof payload === "object" && payload !== null && "template" in payload
+    ? payload.template
+    : undefined;
+
+  return { jobType, emailTemplate: toKnownValue({ value: template, known: KNOWN_EMAIL_TEMPLATES }) };
 }
 
 function toKnownValue({ value, known }: { value: unknown; known: ReadonlySet<string> }): string {

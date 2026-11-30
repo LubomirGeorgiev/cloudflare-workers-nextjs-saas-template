@@ -178,6 +178,9 @@ export const ADMIN_API_DOCS_PATH = "/admin/api" satisfies Route;
 export const ADMIN_USERS_PATH = "/admin/users" satisfies Route;
 export const ADMIN_TEAMS_PATH = "/admin/teams" satisfies Route;
 export const ADMIN_BLOCKED_EMAILS_PATH = "/admin/blocked-emails" satisfies Route;
+export const ADMIN_JOBS_PATH = "/admin/jobs" satisfies Route;
+export const ADMIN_ALERTS_PATH = "/admin/alerts" satisfies Route;
+export const ADMIN_SYSTEM_PATH = "/admin/system" satisfies Route;
 // DeepSeek V4.1 Flash: chat-completions model for CMS SEO descriptions and translation. Needs Workers Paid.
 // Not in the generated AiModels yet, so AI.run takes its untyped overload for unknown model names.
 export const DEFAULT_AI_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017' as const;

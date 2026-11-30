@@ -13,6 +13,7 @@ This file holds repo-specific rules only. `README.md` has setup and deployment. 
 | [docs/account-suspension-and-blocklist.md](docs/account-suspension-and-blocklist.md) | Touching the ban path, the registration blocklist, or a staff Stripe cancellation |
 | [docs/eu-withdrawal.md](docs/eu-withdrawal.md) | Touching the EU withdrawal flow, its checkout consent, its emails, or `src/lib/billing/eu-withdrawal*.ts` |
 | [docs/worker-hot-path-and-bundle-size.md](docs/worker-hot-path-and-bundle-size.md) | Adding imports to the Worker entrypoint or another hot path |
+| [docs/admin-alerts.md](docs/admin-alerts.md) | Adding an admin alert kind, calling `recordAdminAlert`, or touching `src/lib/admin-alerts/` |
 | [docs/tracing.md](docs/tracing.md) | Adding a span, a span attribute, or an outcome value, or changing `src/utils/trace.ts` |
 | [docs/edge-caching.md](docs/edge-caching.md) | Adding a `revalidate` or `dynamic` export to a page, or changing any `Cache-Control`, `Vary`, or `Cache-Tag` header the Worker sets |
 | [docs/cursor-cloud-environment.md](docs/cursor-cloud-environment.md) | Running anything in Cursor Cloud: the default Node is too old, and plain `pnpm dev` hangs without Cloudflare auth |

@@ -49,7 +49,7 @@ import { getDB } from "@/db";
 import { teamMembershipTable, teamTable, userTable } from "@/db/schema";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/i18n/config";
 import { EMAIL_TEMPLATE_TYPES, SCHEDULED_JOB_TYPES } from "@/lib/scheduler/jobs";
-import { handleStripeEvent, type StripeSubscriptionFetcher } from "@/utils/stripe-webhook-handler";
+import { handleStripeEvent, type StripeWebhookClient } from "@/utils/stripe-webhook-handler";
 import { claimTeamSubscription } from "@/utils/team-subscription";
 
 const db = getDB();
@@ -133,7 +133,10 @@ function makeSubscription({
 
 async function deliver({ status, id }: { status: Stripe.Subscription.Status; id?: string }): Promise<void> {
   const subscription = makeSubscription({ status, id });
-  const stripe: StripeSubscriptionFetcher = { subscriptions: { retrieve: async () => subscription } };
+  const stripe: StripeWebhookClient = {
+    subscriptions: { retrieve: async () => subscription },
+    charges: { retrieve: async () => Promise.reject(new Error("unexpected Stripe charge fetch")) },
+  };
   const event = { type: "customer.subscription.updated", data: { object: subscription } } as unknown as Stripe.Event;
 
   await handleStripeEvent(event, { stripe });

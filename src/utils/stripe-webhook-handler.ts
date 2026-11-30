@@ -3,9 +3,14 @@ import "server-only";
 import type Stripe from "stripe";
 
 import { EU_WITHDRAWAL_ENABLED } from "@/constants";
+import { ADMIN_ALERT_LOG_EVENT } from "@/lib/admin-alerts/alert-rules";
+import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
 import { getStripe } from "@/lib/stripe";
 import { callStripe, STRIPE_OPERATIONS } from "@/lib/billing/stripe-call";
-import { reconcileTeamFromSubscription } from "@/utils/team-subscription";
+import { runInBackground } from "@/utils/run-in-background";
+import { getStripeId } from "@/utils/stripe-id";
+import { selectDisputeAlert, selectSubscriptionEventAlert } from "@/utils/stripe-webhook-alerts";
+import { findTeamByStripeCustomerId, reconcileTeamFromSubscription } from "@/utils/team-subscription";
 
 // Events we act on. All of them resolve to a subscription that we re-fetch and snapshot,
 // so replays and out-of-order delivery converge to the same team state (idempotent).
@@ -23,9 +28,12 @@ const HANDLED_EVENTS = new Set<Stripe.Event["type"]>([
 
 // Minimal shape we depend on so tests can inject a fake Stripe client.
 // oxlint-disable-next-line project/no-unused-module-exports -- exported for injection in tests.
-export interface StripeSubscriptionFetcher {
+export interface StripeWebhookClient {
   subscriptions: {
     retrieve: (id: string) => Promise<Stripe.Subscription>;
+  };
+  charges: {
+    retrieve: (id: string) => Promise<Stripe.Charge>;
   };
 }
 
@@ -61,7 +69,7 @@ function getEventSubscriptionId(event: Stripe.Event): string | null {
 
 interface HandleStripeEventOptions {
   // Injectable for tests; defaults to the shared Stripe client.
-  stripe?: StripeSubscriptionFetcher;
+  stripe?: StripeWebhookClient;
 }
 
 export async function handleStripeEvent(
@@ -71,6 +79,9 @@ export async function handleStripeEvent(
   // A refund that fails after its credit note leaves an EU withdrawal without its money back.
   if (event.type === "refund.failed") {
     return handleRefundFailed(event.data.object);
+  }
+  if (event.type === "charge.dispute.created") {
+    return handleDisputeCreated({ dispute: event.data.object, stripe });
   }
   if (!HANDLED_EVENTS.has(event.type)) {
     return STRIPE_EVENT_RESULT.IGNORED;
@@ -95,9 +106,48 @@ export async function handleStripeEvent(
     throw error;
   }
 
-  await reconcileTeamFromSubscription({ subscription });
+  const teamId = await reconcileTeamFromSubscription({ subscription });
+  const alert = teamId ? selectSubscriptionEventAlert({ event, subscription, teamId }) : null;
+  if (alert) {
+    runInBackground({ operation: ADMIN_ALERT_LOG_EVENT, promise: recordAdminAlert(alert) });
+  }
 
   return STRIPE_EVENT_RESULT.OK;
+}
+
+// The alert is the only effect of this event. A failed charge read or alert store throws, so the
+// route answers 500 and Stripe retries. The dispute id keeps a retry on the same row.
+async function handleDisputeCreated({
+  dispute,
+  stripe,
+}: {
+  dispute: Stripe.Dispute;
+  stripe: StripeWebhookClient | undefined;
+}): Promise<StripeEventResult> {
+  const charge = typeof dispute.charge === "string"
+    ? await retrieveCharge({ chargeId: dispute.charge, stripe: stripe ?? (await getStripe()) })
+    : dispute.charge;
+  const customerId = getStripeId(charge.customer);
+  const team = customerId ? await findTeamByStripeCustomerId(customerId) : undefined;
+
+  if (!(await recordAdminAlert(selectDisputeAlert({ dispute, teamId: team?.id ?? null })))) {
+    throw new Error(DISPUTE_ALERT_STORE_FAILED);
+  }
+
+  return STRIPE_EVENT_RESULT.OK;
+}
+
+async function retrieveCharge({
+  chargeId,
+  stripe,
+}: {
+  chargeId: string;
+  stripe: StripeWebhookClient;
+}): Promise<Stripe.Charge> {
+  return callStripe({
+    operation: STRIPE_OPERATIONS.chargesRetrieve,
+    run: () => stripe.charges.retrieve(chargeId),
+  });
 }
 
 // Imported only here, so the withdrawal graph stays off the webhook path of every other event.
@@ -109,6 +159,9 @@ async function handleRefundFailed(refund: Stripe.Refund): Promise<StripeEventRes
 
   return (await flagFailedWithdrawalRefund({ refund })) ? STRIPE_EVENT_RESULT.OK : STRIPE_EVENT_RESULT.IGNORED;
 }
+
+// A fixed message: `recordAdminAlert` already logged the store failure with its error name.
+const DISPUTE_ALERT_STORE_FAILED = "Dispute alert store failed";
 
 // Keep these low-cardinality: `src/app/api/stripe/webhook/route.ts` puts them on a trace span.
 export const STRIPE_EVENT_RESULT = {

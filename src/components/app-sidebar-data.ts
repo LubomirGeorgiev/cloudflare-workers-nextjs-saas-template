@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { Route } from "next";
 import {
   Building2,
@@ -33,6 +33,8 @@ export type NavItem = {
 export type NavMainItem = NavItem & {
   isActive?: boolean;
   items?: NavItem[];
+  // Rendered beside a link without sub-items, e.g. an unread count.
+  badge?: ReactNode;
 }
 
 type AppSidebarData = {

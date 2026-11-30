@@ -38,6 +38,8 @@ const WEBHOOK_EVENTS = [
   "invoice.payment_action_required",
   // Only the EU withdrawal flow acts on it; the handler ignores it while that flag is off.
   "refund.failed",
+  // Opens a `dispute_opened` admin alert for the team of the charge.
+  "charge.dispute.created",
 ];
 
 function parseArgs(argv) {

@@ -17,6 +17,7 @@ export const ADMIN_API_TAGS = {
   oauthApps: "OAuth apps",
   cms: "CMS",
   system: "System",
+  alerts: "Alerts",
 } as const;
 
 export function securityForAdminScope(scope: AdminScope): OpenAPIV3_1.SecurityRequirementObject[] {
