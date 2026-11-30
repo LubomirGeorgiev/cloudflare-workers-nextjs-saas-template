@@ -4,6 +4,7 @@ import {
   ADMIN_JOBS_PATH,
   ADMIN_SYSTEM_PATH,
   ADMIN_TEAMS_PATH,
+  ADMIN_USERS_LIST_PATH,
   ADMIN_USERS_PATH,
   DAY_IN_MS,
 } from "@/constants";
@@ -81,7 +82,7 @@ describe("selectAlertHref", () => {
     expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.TEAM, subjectId: null }))
       .toBe(ADMIN_TEAMS_PATH);
     expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.USER, subjectId: null }))
-      .toBe(ADMIN_USERS_PATH);
+      .toBe(ADMIN_USERS_LIST_PATH);
   });
 
   test("encodes the subject id as one path segment", () => {

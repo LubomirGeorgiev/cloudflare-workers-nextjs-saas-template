@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { ADMIN_USERS_PATH } from "@/constants"
+import { ADMIN_USERS_LIST_PATH } from "@/constants"
 import { Link } from "@/i18n/navigation"
 import { buildUserEmailFilter, parseEmailPattern } from "@/utils/email-pattern"
 import {
@@ -141,7 +141,7 @@ export function AddBlockedEmailDialog({ onAdded }: { onAdded: () => void }) {
                     {preview.count} existing{" "}
                     {preview.count === 1 ? "account matches" : "accounts match"} this pattern.{" "}
                     <Link
-                      href={`${ADMIN_USERS_PATH}?email=${encodeURIComponent(preview.emailFilter)}`}
+                      href={`${ADMIN_USERS_LIST_PATH}?email=${encodeURIComponent(preview.emailFilter)}`}
                       className="underline"
                     >
                       Review them

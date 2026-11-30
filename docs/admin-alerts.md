@@ -36,23 +36,37 @@ the stored value always has the same bounds.
 
 1. Add one entry to `ADMIN_ALERT_KINDS` in `src/lib/admin-alerts/alert-kinds.ts`. Give it a
    `severity`, one `subjectType`, and an English `title`. The admin panel is not translated.
-2. Call `recordAdminAlert` next to the log line that already records the failure.
+2. Next to the log line that already records the failure, call one of the record functions in
+   [How to record an alert](#how-to-record-an-alert).
 3. Pass only numbers and short codes in `details`. Never pass user content, email addresses, or
    error text.
 
 A new subject type also needs its admin page in `SUBJECT_HREFS` in
 `src/lib/admin-alerts/alert-rules.ts`. The type check fails until you add it.
 
-```ts
-import { ADMIN_ALERT_LOG_EVENT } from "@/lib/admin-alerts/alert-rules";
-import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
-import { runInBackground } from "@/utils/run-in-background";
+## How to record an alert
 
-// In a request: do not make the response wait for the alert.
-runInBackground({
-  operation: ADMIN_ALERT_LOG_EVENT,
-  promise: recordAdminAlert({ kind: "payment_failed", subjectId: teamId, occurrenceId: invoice.id, teamId }),
-});
+`src/lib/admin-alerts/record-admin-alert.ts` has three record functions. Each one takes the same
+parameters. Use the function that matches the caller:
+
+| Function | Use it when | Example |
+| --- | --- | --- |
+| `recordAdminAlertInBackground` | A request records a diagnostic alert, and the response must not wait for D1. | `stripe_webhook_failed`, `payment_failed` |
+| `recordAdminAlertOrThrow` | The alert is the only effect of the event. A lost alert is a lost event, so the sender must retry. | `dispute_opened` |
+| `recordAdminAlert` | A queue consumer or a cron handler records the alert and then does its own retry. | `scheduled_job_failed` |
+
+```ts
+import {
+  recordAdminAlert,
+  recordAdminAlertInBackground,
+  recordAdminAlertOrThrow,
+} from "@/lib/admin-alerts/record-admin-alert";
+
+// In a request: the response does not wait for the alert.
+recordAdminAlertInBackground({ kind: "payment_failed", subjectId: teamId, occurrenceId: invoice.id, teamId });
+
+// The alert is the only effect: a failed write throws, and the sender retries.
+await recordAdminAlertOrThrow(selectDisputeAlert({ dispute, teamId }));
 
 // In a queue consumer or a cron handler: await it.
 await recordAdminAlert({ kind: "scheduled_job_failed", subjectId: jobType, details: { attempts } });
@@ -60,9 +74,22 @@ await recordAdminAlert({ kind: "scheduled_job_failed", subjectId: jobType, detai
 
 `recordAdminAlert` never rejects. It writes the log line before its first `await`, so the log line
 exists even when the D1 write fails. It resolves `true` when D1 stored the row and `false` when the
-write failed. Most callers ignore the result. When the alert is the only effect of an event, await
-it and throw on `false`, so the sender retries. `handleDisputeCreated` does this for
-`dispute_opened`: the webhook answers 500, and Stripe sends the event again.
+write failed.
+
+`recordAdminAlertInBackground` passes the write to `runInBackground`, with `ADMIN_ALERT_LOG_EVENT`
+as the operation name. It returns at once.
+
+`recordAdminAlertOrThrow` throws an `Error` with `STORE_FAILED_MESSAGE` when the write failed. The
+message is fixed, because `recordAdminAlert` already logged the failure with its error name.
+`handleDisputeCreated` uses it for `dispute_opened`: the webhook answers 500, and Stripe sends the
+event again.
+
+Do not use `recordAdminAlertOrThrow` in a `catch` that must still run a retry. The scheduler worker
+awaits `recordAdminAlert` and then calls `message.retry`, so a store failure cannot skip the retry.
+
+A unit test that mocks `record-admin-alert.ts` replaces the full module. Use
+`mockRecordAdminAlertModule` from `tests/fixtures/admin-alert-mock.ts`. It routes the two other
+functions through your `recordAdminAlert` mock, as the real module does.
 
 ## The log line
 
@@ -165,6 +192,9 @@ The subject types link to these admin pages:
 | Subject type | Page |
 | --- | --- |
 | `team` | `/admin/teams/<subjectId>`, or `/admin/teams` without an id |
-| `user` | `/admin/users/<subjectId>`, or `/admin/users` without an id |
+| `user` | `/admin/users/<subjectId>`, or the users list without an id |
 | `scheduled_job` | `/admin/jobs` |
 | `system` | `/admin/system` |
+
+The users list is the admin home page, `ADMIN_USERS_LIST_PATH` (`/admin`). `ADMIN_USERS_PATH`
+(`/admin/users`) has only the page of one user, so a link to it without an id gives a 404.

@@ -3,11 +3,9 @@ import "server-only";
 import type Stripe from "stripe";
 
 import { EU_WITHDRAWAL_ENABLED } from "@/constants";
-import { ADMIN_ALERT_LOG_EVENT } from "@/lib/admin-alerts/alert-rules";
-import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
+import { recordAdminAlertInBackground, recordAdminAlertOrThrow } from "@/lib/admin-alerts/record-admin-alert";
 import { getStripe } from "@/lib/stripe";
 import { callStripe, STRIPE_OPERATIONS } from "@/lib/billing/stripe-call";
-import { runInBackground } from "@/utils/run-in-background";
 import { getStripeId } from "@/utils/stripe-id";
 import { selectDisputeAlert, selectSubscriptionEventAlert } from "@/utils/stripe-webhook-alerts";
 import { findTeamByStripeCustomerId, reconcileTeamFromSubscription } from "@/utils/team-subscription";
@@ -109,7 +107,7 @@ export async function handleStripeEvent(
   const teamId = await reconcileTeamFromSubscription({ subscription });
   const alert = teamId ? selectSubscriptionEventAlert({ event, subscription, teamId }) : null;
   if (alert) {
-    runInBackground({ operation: ADMIN_ALERT_LOG_EVENT, promise: recordAdminAlert(alert) });
+    recordAdminAlertInBackground(alert);
   }
 
   return STRIPE_EVENT_RESULT.OK;
@@ -130,9 +128,7 @@ async function handleDisputeCreated({
   const customerId = getStripeId(charge.customer);
   const team = customerId ? await findTeamByStripeCustomerId(customerId) : undefined;
 
-  if (!(await recordAdminAlert(selectDisputeAlert({ dispute, teamId: team?.id ?? null })))) {
-    throw new Error(DISPUTE_ALERT_STORE_FAILED);
-  }
+  await recordAdminAlertOrThrow(selectDisputeAlert({ dispute, teamId: team?.id ?? null }));
 
   return STRIPE_EVENT_RESULT.OK;
 }
@@ -159,9 +155,6 @@ async function handleRefundFailed(refund: Stripe.Refund): Promise<StripeEventRes
 
   return (await flagFailedWithdrawalRefund({ refund })) ? STRIPE_EVENT_RESULT.OK : STRIPE_EVENT_RESULT.IGNORED;
 }
-
-// A fixed message: `recordAdminAlert` already logged the store failure with its error name.
-const DISPUTE_ALERT_STORE_FAILED = "Dispute alert store failed";
 
 // Keep these low-cardinality: `src/app/api/stripe/webhook/route.ts` puts them on a trace span.
 export const STRIPE_EVENT_RESULT = {

@@ -13,18 +13,21 @@ import {
   type AdminAlertSubjectType,
 } from "@/lib/admin-alerts/alert-kinds";
 import {
+  ADMIN_ALERT_LOG_EVENT,
   boundAlertDetails,
   buildAdminAlertLogLine,
   buildAlertDedupeKey,
   type AdminAlertDedupeWindow,
 } from "@/lib/admin-alerts/alert-rules";
+import { runInBackground } from "@/utils/run-in-background";
 import { withSpan } from "@/utils/trace";
 
 const SPAN_NAME = "app.admin_alert.record";
 const KIND_ATTRIBUTE = "app.admin_alert.kind";
 const OUTCOME_ATTRIBUTE = "app.admin_alert.outcome";
 const STORE_FAILED_EVENT = "admin_alert_store_failed";
-const STORE_FAILED_MESSAGE = "Admin alert store failed";
+/** The message of the error that `recordAdminAlertOrThrow` throws. Fixed: the store failure is already logged. */
+export const STORE_FAILED_MESSAGE = "Admin alert store failed";
 
 const RECORD_OUTCOME = {
   OK: "ok",
@@ -101,6 +104,21 @@ export async function recordAdminAlert({
       }
     },
   });
+}
+
+/**
+ * Records the alert and throws when D1 did not store it, so the sender (a queue or a Stripe
+ * webhook) retries. Use it when the alert is the last effect of the event.
+ */
+export async function recordAdminAlertOrThrow(params: RecordAdminAlertParams): Promise<void> {
+  if (!(await recordAdminAlert(params))) {
+    throw new Error(STORE_FAILED_MESSAGE);
+  }
+}
+
+/** Records the alert after the response, so a request does not wait for the D1 write. */
+export function recordAdminAlertInBackground(params: RecordAdminAlertParams): void {
+  runInBackground({ operation: ADMIN_ALERT_LOG_EVENT, promise: recordAdminAlert(params) });
 }
 
 async function upsertAdminAlert({

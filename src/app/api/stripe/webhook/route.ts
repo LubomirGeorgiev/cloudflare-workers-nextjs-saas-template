@@ -2,11 +2,10 @@ import "server-only";
 
 import Stripe from "stripe";
 import { STRIPE_WEBHOOK_BODY_MAX_BYTES } from "@/constants";
-import { ADMIN_ALERT_DEDUPE_WINDOWS, ADMIN_ALERT_LOG_EVENT } from "@/lib/admin-alerts/alert-rules";
-import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
+import { ADMIN_ALERT_DEDUPE_WINDOWS } from "@/lib/admin-alerts/alert-rules";
+import { recordAdminAlertInBackground } from "@/lib/admin-alerts/record-admin-alert";
 import { getStripe } from "@/lib/stripe";
 import { readBoundedRequestBody } from "@/utils/bounded-request-body";
-import { runInBackground } from "@/utils/run-in-background";
 import { handleStripeEvent, STRIPE_EVENT_RESULT } from "@/utils/stripe-webhook-handler";
 import { recordSpanException, withSpan } from "@/utils/trace";
 
@@ -81,15 +80,12 @@ async function handleWebhook({ request, span }: { request: Request; span: Span }
     recordSpanException({ span, error });
     span.setAttribute(OUTCOME_ATTRIBUTE, WEBHOOK_OUTCOME.HANDLER_ERROR);
     // The event type is the occurrence, so each broken handler opens one row for each UTC day.
-    runInBackground({
-      operation: ADMIN_ALERT_LOG_EVENT,
-      promise: recordAdminAlert({
-        kind: "stripe_webhook_failed",
-        subjectId: null,
-        occurrenceId: event.type,
-        details: { eventType: event.type },
-        dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
-      }),
+    recordAdminAlertInBackground({
+      kind: "stripe_webhook_failed",
+      subjectId: null,
+      occurrenceId: event.type,
+      details: { eventType: event.type },
+      dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
     });
     // 500 tells Stripe to retry; our handlers are idempotent so retries are safe.
     return new Response("Webhook handler error", { status: 500 });

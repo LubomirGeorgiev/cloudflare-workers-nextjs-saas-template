@@ -6,7 +6,12 @@ import {
   type AdminAlertKind,
 } from "@/lib/admin-alerts/alert-kinds";
 import { ADMIN_ALERT_LOG_EVENT } from "@/lib/admin-alerts/alert-rules";
-import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
+import {
+  recordAdminAlert,
+  recordAdminAlertInBackground,
+  recordAdminAlertOrThrow,
+  STORE_FAILED_MESSAGE,
+} from "@/lib/admin-alerts/record-admin-alert";
 
 const { getDBMock } = vi.hoisted(() => ({ getDBMock: vi.fn() }));
 
@@ -92,5 +97,33 @@ describe("recordAdminAlert", () => {
 
     await expect(recordAdminAlert({ kind, subjectId: null })).resolves.toBe(true);
     expect(onConflictDoUpdate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the record modes", () => {
+  const [kind] = KINDS;
+  const storeFails = () => getDBMock.mockImplementation(() => {
+    throw new Error("D1 unavailable");
+  });
+
+  test("recordAdminAlertOrThrow throws the fixed message when D1 did not store the row", async () => {
+    storeFails();
+
+    await expect(recordAdminAlertOrThrow({ kind, subjectId: null })).rejects.toThrow(STORE_FAILED_MESSAGE);
+  });
+
+  test("recordAdminAlertOrThrow resolves when D1 stores the row", async () => {
+    getDBMock.mockReturnValue({ insert: () => ({ values: () => ({ onConflictDoUpdate: async () => undefined }) }) });
+
+    await expect(recordAdminAlertOrThrow({ kind, subjectId: null })).resolves.toBeUndefined();
+  });
+
+  // Without a request context, the background write still runs and settles on its own.
+  test("recordAdminAlertInBackground returns at once and still writes the row", async () => {
+    const onConflictDoUpdate = vi.fn(async () => undefined);
+    getDBMock.mockReturnValue({ insert: () => ({ values: () => ({ onConflictDoUpdate }) }) });
+
+    expect(recordAdminAlertInBackground({ kind, subjectId: null })).toBeUndefined();
+    await vi.waitFor(() => expect(onConflictDoUpdate).toHaveBeenCalledOnce());
   });
 });

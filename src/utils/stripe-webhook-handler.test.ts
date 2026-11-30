@@ -23,7 +23,8 @@ vi.mock("@/utils/team-subscription", () => ({
   reconcileTeamFromSubscription: reconcileMock,
 }));
 vi.mock("@/lib/billing/eu-withdrawal-recovery", () => ({ flagFailedWithdrawalRefund: flagFailedWithdrawalRefundMock }));
-vi.mock("@/lib/admin-alerts/record-admin-alert", () => ({ recordAdminAlert: recordAdminAlertMock }));
+vi.mock("@/lib/admin-alerts/record-admin-alert", async () =>
+  (await import("../../tests/fixtures/admin-alert-mock")).mockRecordAdminAlertModule(recordAdminAlertMock));
 vi.mock("@/utils/run-in-background", () => ({
   runInBackground: ({ promise }: { promise: Promise<unknown> }) => {
     void promise;

@@ -2,6 +2,7 @@ import {
   ADMIN_JOBS_PATH,
   ADMIN_SYSTEM_PATH,
   ADMIN_TEAMS_PATH,
+  ADMIN_USERS_LIST_PATH,
   ADMIN_USERS_PATH,
   DAY_IN_MS,
 } from "@/constants";
@@ -188,7 +189,7 @@ function isDetailValue(value: unknown): value is number | string {
 // A new subject type does not compile until it declares its admin page here.
 const SUBJECT_HREFS = {
   team: (subjectId) => subjectId ? `${ADMIN_TEAMS_PATH}/${encodeURIComponent(subjectId)}` : ADMIN_TEAMS_PATH,
-  user: (subjectId) => subjectId ? `${ADMIN_USERS_PATH}/${encodeURIComponent(subjectId)}` : ADMIN_USERS_PATH,
+  user: (subjectId) => subjectId ? `${ADMIN_USERS_PATH}/${encodeURIComponent(subjectId)}` : ADMIN_USERS_LIST_PATH,
   scheduled_job: () => ADMIN_JOBS_PATH,
   system: () => ADMIN_SYSTEM_PATH,
 } satisfies Record<AdminAlertSubjectType, (subjectId: string | null) => string>;
