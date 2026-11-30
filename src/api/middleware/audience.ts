@@ -13,9 +13,8 @@ import { assertAccountAudience, assertTeamAudience } from "@/lib/api/principal";
 /** Team-scoped routes address their team through this path parameter. */
 const TEAM_ID_PARAM = "teamId";
 
-// `account`: a team-scoped API key is refused with 403. `team`: the operation addresses one team,
-// re-checked inside `requireTeamPermission`, but refusing here keeps it ahead of body validation.
-// `any`: both may call it; what a team credential sees is narrowed by the service layer.
+// `account`: a team API key gets 403. `team`: the operation acts on one team. Checking here runs
+// before body validation. `any`: both can call it, and the service layer filters the results.
 export function audienceGuard(
   audience: ApiOperationAudience,
 ): (c: Context<ApiEnv>) => void {

@@ -6,10 +6,8 @@ import { CMS_ENTRY_VERSION_HISTORY_LIMIT } from "@/constants";
 import { getDB } from "@/db";
 import { cmsEntryVersionTable, type CmsEntry } from "@/db/schema";
 
-// Its own module, and deliberately a thin one: `publishing.ts` and `versions.ts` both append
-// history, and reaching either of them from the other would pull that one's whole graph — the
-// Cloudflare context on one side, the cache and search pipeline on the other — into a bundle that
-// has no use for it.
+// A small separate module: `publishing.ts` and `versions.ts` both append history, and an import
+// between them would bring the other's dependencies into a bundle that does not need them.
 
 /** The columns `cms_entry_version` stores. Callers resolve every value before they snapshot. */
 type CmsEntryVersionSnapshot = Pick<
@@ -46,14 +44,9 @@ function versionRow({
 }
 
 /**
- * Drops the oldest history rows once an entry holds more than `CMS_ENTRY_VERSION_HISTORY_LIMIT`.
- *
- * A version row carries a full copy of the entry body, so history is unbounded growth priced per
- * save rather than per entry. Deleting by a version-number floor keeps it to one SELECT and one
- * DELETE, whatever the backlog — no `IN (...)` list that grows with it.
- *
- * Version numbers only ever increase, and the manual delete path is the only thing that renumbers,
- * so the floor cannot strand a newer row below it.
+ * Drops the oldest history rows above `CMS_ENTRY_VERSION_HISTORY_LIMIT`. Each row holds a full copy
+ * of the body. A delete by version-number floor is one SELECT and one DELETE for any backlog. Only
+ * the manual delete renumbers versions, so the floor cannot remove a newer row.
  */
 export async function pruneCmsEntryVersions(entryId: string): Promise<void> {
   const db = getDB();
@@ -80,11 +73,8 @@ export async function pruneCmsEntryVersions(entryId: string): Promise<void> {
 }
 
 /**
- * Appends one `cms_entry_version` row for a change already written to `cms_entry`, then prunes.
- *
- * Every writer comes through here — the editor, the internal admin API, the publish timer, and the
- * revert path — so history reads the same whichever one made the change. `createdBy` defaults to the
- * entry's author, which is what the schema tracks for a save; a revert passes the restored author.
+ * Appends one `cms_entry_version` row for a change already in `cms_entry`, then prunes. Every
+ * writer calls this. `createdBy` defaults to the entry's author. A revert passes the restored author.
  */
 export async function recordCmsEntryVersion({
   existingEntry,

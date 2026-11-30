@@ -3,10 +3,9 @@ import "server-only";
 import type { ApiRateLimitName } from "@/api/middleware/rate-limit";
 import { oauthCoreOptions } from "@/lib/oauth/provider-config";
 
-// Registration and token issuance are charged *before* the provider handles the request: a
-// response-side check would still let an attacker allocate provider KV records before receiving the
-// 429. Token forms are inspected only to derive a stable digest; raw credentials never enter
-// limiter keys or logs. RFC 7009 revocations skip the issuance buckets and use OAUTH_REVOKE_IP.
+// Count registration and token issuance before the provider handles the request, or an attacker
+// can create provider KV records before the 429. Only a digest of a token form enters limiter keys
+// or logs. RFC 7009 revocations use OAUTH_REVOKE_IP instead.
 
 type IssuanceEndpoint = "dcr" | "token";
 

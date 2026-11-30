@@ -56,14 +56,9 @@ function matchesTrialAttempt({
     attempt.interval === params.interval;
 }
 
-// Atomic trial gate and retry lifecycle. A new attempt inserts one row guarded by unique
-// indexes on BOTH userId and teamId. A retry may reuse that row only when every immutable
-// Stripe input matches; this lets an ambiguous Stripe request replay the same idempotency
-// key without letting a stale or different checkout inherit it.
-//
-// The attempt id comes from a single-statement INSERT ... RETURNING, preserving the atomic
-// gate and providing the stable Stripe key (`team-trial:<id>`). A definite failure releases
-// the row, so a later attempt gets a fresh key; an ambiguous failure retains it for replay.
+// One INSERT ... RETURNING, with unique indexes on userId and teamId, so only one trial attempt
+// wins. The row id is the Stripe idempotency key. A retry reuses the row only if every Stripe input
+// matches. A definite failure releases the row. An ambiguous failure keeps it for the replay.
 export async function acquireTrialAttempt(params: TrialAttemptParams): Promise<TrialAttempt | null> {
   const db = getDB();
 

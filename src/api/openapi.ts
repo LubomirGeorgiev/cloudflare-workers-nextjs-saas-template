@@ -13,8 +13,8 @@ import { problemSchema } from "@/schemas/api/common.schema";
 
 type SchemaInput = Parameters<typeof resolver>[0];
 
-// Valibot pipes that have no JSON-Schema equivalent (transforms, custom actions) must degrade to
-// a looser schema rather than throw and take the whole document down with them.
+// Valibot pipes with no JSON Schema form (transforms, custom actions) must become a looser schema.
+// If they throw, the document fails to build.
 const VALIBOT_SCHEMA_OPTIONS = { errorMode: "ignore" } as const;
 
 export function jsonResponse({
@@ -44,19 +44,15 @@ export function preconditionFailedResponse(description: string): ResponsesWithRe
   return { [PROBLEM_BY_CODE.PRECONDITION_FAILED.status]: problemResponse(description) };
 }
 
-// Declared on every authenticated operation so an agent reading the document knows the failure
-// modes without calling anything. All five share the RFC 9457 problem shape.
-//
-// Keyed by the catalog code that represents each status, so the status numbers are the catalog's
-// and cannot drift from it. The description below documents the whole response class; the catalog's
-// `detail` is the sentence one runtime failure sends back — different readers, different texts.
+// Added to every authenticated operation, so agents can read the possible errors. Keyed by problem
+// code, so the status numbers come from the catalog. These texts describe a status, not one error.
 const COMMON_ERROR_DESCRIPTIONS = {
   INPUT_PARSE_ERROR: "The request body, query, or path failed validation.",
   NOT_AUTHORIZED: "The credential is missing, malformed, expired, or revoked.",
-  FORBIDDEN: "The credential lacks the required scope or the caller lacks the team permission.",
-  NOT_FOUND: "The addressed resource does not exist or is not visible to this credential.",
+  FORBIDDEN: "The credential does not have the required scope, or the caller does not have the team permission.",
+  NOT_FOUND: "The resource does not exist, or this credential cannot see it.",
   RATE_LIMITED:
-    "Rate limit exceeded; retry after the number of seconds in `retry-after`. The `RateLimit-*` headers describe the exhausted bucket.",
+    "Rate limit exceeded. Retry after the number of seconds in `retry-after`. The `RateLimit-*` headers describe the limit that was hit.",
 } as const satisfies Partial<Record<ProblemCode, string>>;
 
 export const COMMON_ERROR_RESPONSES: ResponsesWithResolver = Object.fromEntries(
@@ -66,8 +62,7 @@ export const COMMON_ERROR_RESPONSES: ResponsesWithResolver = Object.fromEntries(
   ]),
 );
 
-// The one generator config. Read only at build time, by `scripts/generate-openapi.mjs`, which
-// loads this module by path — so nothing in `src/` imports it and the linter cannot see the edge.
+// The generator config. Only `scripts/generate-openapi.mjs` loads it, by path, at build time.
 // oxlint-disable project/no-unused-module-exports -- Imported by the build-time generator.
 // fallow-ignore-next-line unused-export -- Loaded by path from scripts/generate-openapi.mjs.
 export function openApiGeneratorOptions() {

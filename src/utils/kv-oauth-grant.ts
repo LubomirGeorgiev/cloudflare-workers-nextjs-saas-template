@@ -41,10 +41,9 @@ function isUsableSnapshot(cached: CachedOAuthGrant | null): cached is CachedOAut
   );
 }
 
-// The provider has already validated the token and decrypted its props by the time this runs, so
-// the only job left is turning a grant into the same principal shape a cookie session produces.
-// The snapshot is cached for OAUTH_GRANT_CACHE_TTL_SECONDS and dropped early by
-// `purgeUserPrincipalCaches` on a session refresh, or by `deleteOAuthGrantCache` on revocation.
+// The provider already validated the token and decrypted its props. This builds the same principal
+// as a cookie session. The snapshot is cached for OAUTH_GRANT_CACHE_TTL_SECONDS and dropped early
+// by `purgeUserPrincipalCaches` or `deleteOAuthGrantCache`.
 export function getOAuthGrantPrincipal(props: OAuthBearerProps): Promise<ApiPrincipal | null> {
   return tracePrincipalResolve({
     credentialKind: "oauth_grant",
@@ -57,7 +56,7 @@ async function resolveOAuthGrantPrincipal(props: OAuthBearerProps): Promise<OAut
     return { principal: null, outcome: "malformed" };
   }
 
-  // A token minted before the exchange callback ran (or one deliberately downscoped to nothing)
+  // A token minted before the exchange callback ran (or one downscoped to nothing)
   // must not fall back to "unrestricted" — an empty scope list can do nothing, `null` can do all.
   // Fail closed on the way in: a scope the catalog no longer knows about grants nothing.
   const scopes = toGrantedScopes(props.scopes ?? []);

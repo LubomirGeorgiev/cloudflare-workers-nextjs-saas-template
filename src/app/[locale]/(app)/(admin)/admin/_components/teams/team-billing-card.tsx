@@ -4,11 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getTeamBillingRisk } from "@/lib/admin/team-billing-admin"
 import { CancelTeamSubscription } from "./cancel-team-subscription"
 
-// Rendered only for a team that has a subscription to cancel. Its own Suspense boundary on the
-// page, because the open-invoice total is a Stripe call.
-//
-// There is deliberately no ownership transfer control here. A banned or absent owner stays the
-// owner on paper; a silent privilege grant is worse than a frozen team.
+// No ownership transfer control here. A banned owner stays the owner, because a silent privilege
+// grant is worse than a frozen team.
 export async function TeamBillingCard({ teamId }: { teamId: string }) {
   const risk = await getTeamBillingRisk({ teamId })
 
@@ -21,11 +18,11 @@ export async function TeamBillingCard({ teamId }: { teamId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CreditCard className="h-5 w-5" />
-          Billing
+          Subscription
         </CardTitle>
         <CardDescription>
-          Staff cancellation, through the same code path the ban uses. Immediate, never at period
-          end, and it bills anything already owed rather than discarding it.
+          Cancel this team&apos;s subscription now. Stripe bills anything already owed and issues
+          no refund.
         </CardDescription>
       </CardHeader>
       <CardContent>

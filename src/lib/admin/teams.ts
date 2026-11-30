@@ -17,13 +17,9 @@ import { createCustomRoleNameResolver } from "@/lib/teams/team-roles";
 import { chunk } from "@/utils/chunk";
 import { isMembershipCurrentlyActive } from "@/utils/team-membership";
 
-// Shared team administration, the counterpart of `./users.ts`: the admin panel actions and any
-// future internal REST/MCP surface run one code path instead of each querying D1 their own way.
-//
-// Deliberately *not* self-authenticating, for the same reason `listAdminUsers` is not: the panel
-// authorizes with a cookie session (`requireAdmin`) and the internal API with a bearer credential
-// (`assertAdminPrincipal`). Authorization stays at the door; this module is a pure data layer.
-// Never mount one of these on a route without a guard ahead of it.
+// Team administration for the admin panel and the internal API, the counterpart of `./users.ts`.
+// These functions do not authorize: the panel uses `requireAdmin` and the internal API uses
+// `assertAdminPrincipal`. Always put a guard in front of them.
 
 /**
  * How many members the listing carries per team. The column shows faces, not a roster: the rest
@@ -129,8 +125,7 @@ export interface AdminTeamApiKey {
 
 /**
  * What the team page paints before anything streams in: the row itself plus its billing columns.
- * Deliberately not the listing row — the detail page renders no member preview, so carrying one
- * would read every team page's memberships for nothing.
+ * Not the listing row: the detail page shows no member preview, so it does not read memberships.
  */
 interface AdminTeamHeader {
   id: string;
@@ -157,10 +152,8 @@ function toDisplayName({
 }
 
 /**
- * One search box over three things staff actually search by: the team's name, its slug, and the
- * email of somebody in it ("which team is this customer on?"). The member clause is an EXISTS
- * subquery rather than a join, so a team with several matching members stays one row and the count
- * query can reuse the same predicate.
+ * Searches team name, slug, and member email. The member clause is an EXISTS subquery, so a team
+ * with several matching members stays one row, and the count query uses the same predicate.
  */
 function buildTeamSearchFilter(search: string | undefined) {
   const pattern = search ? `%${search}%` : null;

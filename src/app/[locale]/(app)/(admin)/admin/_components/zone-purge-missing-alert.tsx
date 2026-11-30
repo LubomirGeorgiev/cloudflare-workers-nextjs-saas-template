@@ -11,10 +11,10 @@ export function ZonePurgeMissingAlert() {
       <AlertDescription className="space-y-2">
         <p>
           Set <code className="font-mono text-xs">CLOUDFLARE_API_TOKEN</code> with the Zone Cache
-          Purge permission. The Worker also needs the zone: set{" "}
+          Purge permission. Then set{" "}
           <code className="font-mono text-xs">CLOUDFLARE_ZONE_ID</code>, or set{" "}
-          <code className="font-mono text-xs">CLOUDFLARE_ACCOUNT_ID</code> and give the token
-          Workers Scripts Read so that the Worker can look up the zone.
+          <code className="font-mono text-xs">CLOUDFLARE_ACCOUNT_ID</code> and give the token the
+          Workers Scripts Read permission.
         </p>
         <p>{ZONE_PURGE_MISSING_EFFECT}</p>
       </AlertDescription>
@@ -26,6 +26,6 @@ export const ZONE_PURGE_MISSING_TITLE =
   "The Cloudflare zone purge is not configured";
 
 const ZONE_PURGE_MISSING_EFFECT =
-  "Until then, a CMS edit and the Purge Edge HTML Cache action clear the stored HTML pages only " +
-  "in the data center that runs them. Other data centers keep serving the old pages until their " +
-  `copies expire, within ${EDGE_HTML_CACHE_TTL_MINUTES} minutes. The other purge actions still work.`;
+  "Until then, CMS edits and the Purge edge HTML cache action clear stored pages in one data " +
+  `center only. Other data centers serve old pages for up to ${EDGE_HTML_CACHE_TTL_MINUTES} ` +
+  "minutes. The other purges still work.";

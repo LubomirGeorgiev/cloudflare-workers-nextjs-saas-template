@@ -155,13 +155,9 @@ interface CreateSessionUnlessBannedParams {
 }
 
 /**
- * The session write for every sign-in chokepoint that has already checked the ban.
- *
- * A ban landing between that check and this write would leave a current-version session that the
- * ban's key listing had already passed: nothing rebuilds it from D1, so it would authenticate
- * until it expired. Re-read the flag, roll the session back, and refuse with the same error.
- * A credential revoke (password reset, Google reclaim) has the same race. So the same one re-read
- * also refuses a passkey session whose credential is gone, and runs the caller's `recheck`.
+ * The session write for every sign-in point that has already checked the ban. A ban or credential
+ * revoke between that check and this write would leave a live session, so read the flag again, roll
+ * back the session, and refuse. This also refuses a passkey that is gone and runs `recheck`.
  */
 export async function createSessionUnlessBanned({
   userId,
@@ -352,7 +348,7 @@ export async function getCurrentSession(): Promise<SessionValidationResult | nul
   const session = await getCookieSession();
 
   // `lastActiveAt` tracks people, not credentials: every cookie-authenticated request flows
-  // through here, so this is the one stamp site, and machine traffic is deliberately not stamped.
+  // through here, so this is the only stamp site. Machine traffic is not stamped.
   if (session?.user?.id) {
     touchUserLastActiveAt(session.user.id);
   }

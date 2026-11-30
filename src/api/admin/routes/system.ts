@@ -29,19 +29,17 @@ import {
   adminSystemPurgeConfirmBodySchema,
 } from "@/schemas/api/admin.schema";
 
-// The maintenance surface of the admin panel's system panel. Every handler calls one service
-// function from `src/lib/admin/system-actions.ts`, the same code path the server action uses.
+// Each handler calls one service function from `src/lib/admin/system-actions.ts`.
 
 type SystemActionResponse = v.InferOutput<typeof adminSystemActionResultSchema>;
 
 const COLLECTION_BODY_NOTE =
-  "The JSON body is required even when it is empty: send `{}` to act on every collection, or " +
-  "`{\"collection\":\"<slug>\"}` for one. An unknown slug is rejected as an invalid field.";
+  "A JSON body is required. Send `{}` for every collection, or `{\"collection\":\"<slug>\"}` " +
+  "for one. An unknown slug is an invalid field.";
 
 const CONFIRM_BODY_NOTE =
-  "This operation is destructive, so it takes an explicit confirmation: the JSON body must be " +
-  "`{\"confirm\":true}`. A request without it, or with any other value, is refused as an invalid " +
-  "field and purges nothing.";
+  "This operation is destructive. Send the JSON body `{\"confirm\":true}`. Without it, the " +
+  "request fails as an invalid field and nothing is purged.";
 
 export const adminSystemRoutes = new Hono<ApiEnv>()
   .post(
@@ -51,13 +49,11 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.system],
       summary: "Rebuild the CMS search index",
       description:
-        "Re-reads every published entry of a searchable CMS collection and rewrites its full-text " +
-        "search rows from scratch, then drops the cached search results for it. Use it after a " +
-        "bulk import or when search returns stale or missing entries. Omit `collection` to rebuild " +
-        "every collection that has search enabled. Rejects a collection whose search is disabled, " +
-        "and rejects the whole request when no collection has search enabled at all. The work is " +
-        "proportional to the number of entries. The rebuild is safe to repeat, and a rebuild that " +
-        "overlaps another rebuild of the same collection only does the same work twice. " +
+        "Rebuilds the full-text search rows of a CMS collection from its published entries, then " +
+        "clears its cached search results. Use it after a bulk import, or when search results are " +
+        "stale or missing. Omit `collection` to rebuild every collection with search enabled. " +
+        "Fails for a collection with search disabled, or when no collection has search enabled. " +
+        "The time grows with the number of entries. You can safely repeat it. " +
         COLLECTION_BODY_NOTE,
       scope: "admin:write",
       responses: {
@@ -82,10 +78,10 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.system],
       summary: "Clear the CMS search result cache",
       description:
-        "Drops the cached search results of a CMS collection, so the next query is answered from " +
-        "the search index instead of a stored response. It does not touch the index itself — use " +
-        "the rebuild operation when the index is wrong rather than the cache. Omit `collection` " +
-        "to clear every collection. Rejects a collection whose search is disabled. " +
+        "Clears the cached search results of a CMS collection. The next query reads the search " +
+        "index. The index does not change. If the index is wrong, call adminRebuildSearchIndex. " +
+        "Omit `collection` to clear every collection. Fails for a collection with search " +
+        "disabled. " +
         COLLECTION_BODY_NOTE,
       scope: "admin:write",
       responses: {
@@ -110,11 +106,10 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.system],
       summary: "Clear every cached CMS read",
       description:
-        "Invalidates the cache tags behind every CMS entry, collection listing, navigation tree, " +
-        "and redirect map, plus the cached search results. The next request for each of those " +
-        "reads the database again. Takes no arguments and returns a sentence naming what ran. When a " +
-        "CDN purge in it fails, the sentence names the failure and the request still answers 200; " +
-        "repeat it to retry.",
+        "Clears the cache for every CMS entry, collection listing, navigation tree, redirect map, " +
+        "and the cached search results. The next request reads the database. Takes no arguments. " +
+        "Returns a message that says what ran. If a CDN purge fails, the message says so and the " +
+        "status is still 200. Call it again to retry.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({
@@ -136,10 +131,10 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.system],
       summary: "Purge the KV page cache",
       description:
-        "Deletes every rendered-page key the Worker stores in KV: the Vinext page cache and the " +
-        "Markdown twins of the public pages. The next visitor renders each page again, so a large " +
-        "purge costs origin work. Returns `deletedKeyCount`, the number of keys actually deleted. " +
-        "It empties no CMS cache tag and no CDN cache; those are separate operations. " +
+        "Deletes every rendered page that the Worker stores in KV: the Vinext page cache and the " +
+        "Markdown copies of the public pages. The Worker renders each page again on its next " +
+        "visit, which adds load. Returns `deletedKeyCount`, the number of keys deleted. It does " +
+        "not purge CMS cache tags, the stored edge HTML pages, or Workers Caching. " +
         CONFIRM_BODY_NOTE,
       scope: "admin:write",
       responses: {
@@ -166,15 +161,13 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.system],
       summary: "Purge the Workers CDN cache",
       description:
-        "Purges everything this zone holds in Workers Caching, for every URL at once: the " +
-        "sitemap, robots.txt, llms.txt, the generated OpenGraph cards, `/markdown/*` and the " +
-        "`.md` twins, the docs search responses, and the published OpenAPI document. There is no " +
-        "per-path form. It never clears the stored anonymous HTML pages, which live in the Cache " +
-        "API and have their own purge operation, and it never deletes a KV key. Every edge " +
-        "location refetches those machine responses from the Worker afterwards, so expect a " +
-        "traffic spike on a busy deployment. Refused with `PRECONDITION_FAILED` when the runtime " +
-        "offers no Workers Caching purge, as in local development. Answers with a server error " +
-        "naming the reason when Cloudflare refuses the purge. " +
+        "Purges all of this zone's Workers Caching, for every URL. This includes the sitemap, " +
+        "robots.txt, llms.txt, OpenGraph images, `/markdown/*` and the `.md` pages, docs search " +
+        "responses, and the OpenAPI document. You cannot purge a single path. The stored HTML " +
+        "pages (see adminPurgeEdgeHtmlCache) and KV do not change. Expect a traffic spike to the " +
+        "Worker on a busy site. Returns `PRECONDITION_FAILED` when this purge is not available, as " +
+        "in local development. Returns a server error with the reason when Cloudflare rejects the " +
+        "purge. " +
         CONFIRM_BODY_NOTE,
       scope: "admin:write",
       responses: {
@@ -199,20 +192,17 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
       summary: "Purge the stored edge HTML pages",
       description:
         "Deletes the stored anonymous copies of the public HTML pages from the Cloudflare Cache " +
-        "API. The Cache API is per data center, so this clears the data center that answers this " +
-        "request; with Smart Placement enabled that is the one that stored the pages. When the " +
-        "zone purge is configured, it also purges every stored page in every other location by " +
-        "key prefix. Without it, a copy in any other location expires on its own within " +
-        `${EDGE_HTML_CACHE_TTL_SECONDS} seconds. It touches neither the KV page cache nor ` +
-        "Workers Caching — both are separate operations. The pages named are the ones the " +
-        "sitemap knows: the static public routes, the blog listing and facet pages, the " +
-        "published CMS entry pages, and the docs pages, each in every served locale. Returns " +
-        "`deletedKeyCount`, the number of stored pages actually deleted, and `zonePurge`, the " +
-        "result in the other locations: `ok`; `unconfigured` when the zone purge is not " +
-        "configured; `none` when there was nothing to send; or `failed` when Cloudflare refused " +
-        "it. A `failed` purge still answers 200, because the local delete ran, but the other " +
-        "locations keep their old copies until they expire, within " +
-        `${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes. Retry the operation later. ` +
+        "API. This covers the pages in the sitemap (static routes, blog pages, published CMS " +
+        "entries, and docs) in every locale. The Cache API is per data center, so this clears " +
+        "the data center that runs the request. If the zone purge is set up, it also purges the " +
+        "pages in all other data centers. If not, copies elsewhere expire within " +
+        `${EDGE_HTML_CACHE_TTL_SECONDS} seconds. The KV page cache and Workers Caching do not ` +
+        "change. Returns:\n" +
+        "- `deletedKeyCount`: the number of stored pages deleted here.\n" +
+        "- `zonePurge`: the result for other data centers. `ok`, `unconfigured` (no zone purge " +
+        "set up), `none` (nothing to purge), or `failed` (Cloudflare rejected it).\n\n" +
+        "A `failed` zone purge still returns 200. Other data centers keep old copies for up to " +
+        `${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes. Retry later. ` +
         CONFIRM_BODY_NOTE,
       scope: "admin:write",
       responses: {
@@ -238,18 +228,17 @@ export const adminSystemRoutes = new Hono<ApiEnv>()
     ...adminOperation({
       operationId: "adminPurgeCloudflareCdnCache",
       tags: [ADMIN_API_TAGS.system],
-      summary: "Purge the whole Cloudflare CDN cache",
+      summary: "Purge the full Cloudflare CDN cache",
       description:
-        "Purges the whole zone cache at Cloudflare, for every URL the Worker serves: the stored " +
-        "HTML page copies in every data center and every machine response alike. It does not " +
-        "reach the files that Workers Static Assets serves, such as `/_next/static/*`: those " +
-        "keep their own cache. It is global, not per data center, and it is the same purge the deploy workflow " +
-        "runs after a release. There is no per-path form. Every location refetches from the " +
-        "Worker afterwards, so expect a traffic spike and slower first responses on a busy " +
-        "deployment. Refused with `PRECONDITION_FAILED` when the Worker has no Cloudflare " +
-        "credential for the purge: it needs a `CLOUDFLARE_API_TOKEN` carrying the Cache Purge " +
-        "permission and a `CLOUDFLARE_ACCOUNT_ID`, or a `CLOUDFLARE_ZONE_ID` naming the zone. " +
-        "Answers with a server error naming the reason when Cloudflare refuses the purge. " +
+        "Purges the full Cloudflare zone cache in all data centers, for every URL the Worker " +
+        "serves. This is the same purge that the deploy workflow runs after a release. Static " +
+        "asset files, such as `/_next/static/*`, keep their own cache, and so do responses in " +
+        "Workers Caching (use adminPurgeCdnCache for those). You cannot purge a single " +
+        "path. Expect a traffic spike and slower first responses on a busy site. Returns " +
+        "`PRECONDITION_FAILED` when the Worker has no purge credential. It needs a " +
+        "`CLOUDFLARE_API_TOKEN` with the Cache Purge permission, plus a `CLOUDFLARE_ACCOUNT_ID` " +
+        "or a `CLOUDFLARE_ZONE_ID`. Returns a server error with the reason when Cloudflare " +
+        "rejects the purge. " +
         CONFIRM_BODY_NOTE,
       scope: "admin:write",
       responses: {

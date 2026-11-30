@@ -101,8 +101,7 @@ export function AddBlockedEmailDialog({ onAdded }: { onAdded: () => void }) {
         <DialogHeader>
           <DialogTitle>Block an email address</DialogTitle>
           <DialogDescription>
-            A blocked pattern stops new account creation. It does not ban the accounts that
-            already exist — ban those one at a time from the users list.
+            New sign-ups that match this pattern are blocked.
           </DialogDescription>
         </DialogHeader>
 
@@ -140,8 +139,7 @@ export function AddBlockedEmailDialog({ onAdded }: { onAdded: () => void }) {
                 ) : (
                   <>
                     {preview.count} existing{" "}
-                    {preview.count === 1 ? "account matches" : "accounts match"} this pattern. They
-                    keep their access.{" "}
+                    {preview.count === 1 ? "account matches" : "accounts match"} this pattern.{" "}
                     <Link
                       href={`${ADMIN_USERS_PATH}?email=${encodeURIComponent(preview.emailFilter)}`}
                       className="underline"
@@ -168,7 +166,7 @@ export function AddBlockedEmailDialog({ onAdded }: { onAdded: () => void }) {
                       value={field.value ?? ""}
                     />
                   </FormControl>
-                  <FormDescription>Staff-only. Nobody outside the panel sees it.</FormDescription>
+                  <FormDescription>Only staff see this.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

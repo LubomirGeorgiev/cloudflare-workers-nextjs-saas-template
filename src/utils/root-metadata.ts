@@ -6,10 +6,8 @@ import { SITE_NAME, SITE_URL } from "@/constants";
 import type { Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/translator";
 
-// Site-wide metadata defaults for the root layout `app/[locale]/layout.tsx`.
-//
-// Uses `getTranslator` rather than `@/i18n/server`: the request-scoped API reads `headers()`, which
-// marks the render dynamic — the exact thing taking the locale from the URL segment exists to avoid.
+// Site-wide metadata defaults for the root layout `app/[locale]/layout.tsx`. Uses `getTranslator`,
+// because `@/i18n/server` reads `headers()`, which makes the render dynamic.
 export async function buildRootMetadata(locale: Locale): Promise<Metadata> {
   const t = await getTranslator({ locale, namespace: "Landing.meta" });
   const description = t("description");

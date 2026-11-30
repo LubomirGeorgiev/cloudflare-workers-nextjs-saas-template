@@ -31,9 +31,8 @@ import { generateSeoDescription } from "@/lib/cms/generate-seo-description";
 import { revalidateCmsEntryPaths } from "@/app/[locale]/(app)/(admin)/admin/_actions/cms-entry-revalidation";
 import { DEFAULT_LOCALE, ENABLED_LOCALES, isKnownLocale, type Locale } from "@/i18n/config";
 
-// A listed entry augmented with translation-group coverage for its (collection, slug): the enabled locales
-// still missing (so the table can flag incomplete translations) and the total number of locale rows in the
-// group (so the delete dialog can state the true blast radius — a default-locale delete cascades the whole group — independent of which siblings happen to be on the loaded page). Kept at the action boundary rather than on the shared read type, since only this listing populates it.
+// A listed entry plus its translation group: the missing locales, and the group size for the delete
+// dialog. A default-locale delete removes the whole group, even siblings off the loaded page.
 export type CmsEntryListRow = CmsCollectionListItem & {
   missingLocales: Locale[];
   translationGroupSize: number;

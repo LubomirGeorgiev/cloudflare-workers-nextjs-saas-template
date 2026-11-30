@@ -30,7 +30,7 @@ interface TeamRoleSummary {
 
 // Every role id `createTeamInvitation` accepts, in one read. System roles are code-defined and
 // identical on every team; custom roles are per-team rows, so their ids are unguessable without
-// this listing — which is the whole reason it exists.
+// this listing.
 export async function listTeamRoles(teamId: string): Promise<TeamRoleSummary[]> {
   await requireTeamPermission(teamId, TEAM_PERMISSIONS.ACCESS_DASHBOARD);
 
@@ -67,12 +67,8 @@ interface RoleBearingMembership {
 }
 
 /**
- * The custom-role name lookup every membership listing needs. Custom role ids are per-team rows,
- * so their names take a second read; system roles carry no stored name and are labelled from the
- * id at the render site, which is why this returns null for them.
- *
- * One read for a whole listing, not one per membership. Carries no authorization: only call it
- * behind one.
+ * Looks up custom role names for a membership list, in one read. System roles have no stored name,
+ * so this returns null for them, and the caller labels them from the id. It does not authorize.
  */
 export async function createCustomRoleNameResolver(
   memberships: RoleBearingMembership[],

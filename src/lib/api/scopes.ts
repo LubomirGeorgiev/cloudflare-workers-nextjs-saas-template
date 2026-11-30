@@ -2,17 +2,14 @@ interface ApiScopeDefinition {
   /** Human-readable grant shown on the OAuth consent screen and in the API docs. */
   description: string;
   /**
-   * True when every operation this scope opens declares `audience: "account"`. Such a scope is
-   * dead weight on a team key — the audience guard refuses it whatever the scope says — so a team
-   * key is never granted one. Required, not optional, so a fork adding a scope has to decide.
-   * `tests/integration/api-route-policy.test.ts` audits each flag against the real route table.
+   * True when every operation of this scope has `audience: "account"`. A team key cannot use it,
+   * so a team key never gets it. `tests/integration/api-route-policy.test.ts` checks each flag.
    */
   accountOnly: boolean;
 }
 
-// Coarse resource-level grants: the single source of truth for API keys, OAuth consent, and the
-// OpenAPI security schemes. A scope only ever narrows the credential owner's live permissions —
-// fine-grained authorization stays with TEAM_PERMISSIONS. Downstream projects append their own.
+// Resource-level grants for API keys, OAuth consent, and the OpenAPI security schemes. A scope
+// only narrows the owner's permissions. TEAM_PERMISSIONS does the fine-grained checks.
 export const API_SCOPES = {
   "profile:read": {
     description: "Read your account profile, sessions, and preferences.",
@@ -64,10 +61,8 @@ export function isApiScope(value: string): value is ApiScope {
   return Object.hasOwn(API_SCOPES, value);
 }
 
-// The internal `admin:*` catalog lives in `./admin-scopes.ts`, which is `server-only`, and is
-// deliberately NOT re-exported here. This module is imported by client components (the settings
-// scope picker, the connected-apps scope grid), so anything defined here ships in public JavaScript.
-// Keeping the two apart makes a leak a build error rather than a tree-shaking assumption.
+// Do not re-export the `admin:*` catalog from `./admin-scopes.ts` here. Client components import
+// this module, so its contents ship in public JavaScript.
 
 export function describeApiScope(scope: ApiScope): string {
   return API_SCOPES[scope].description;
@@ -89,10 +84,7 @@ export function apiScopeAction(scope: string): string {
   return separator === -1 ? scope : scope.slice(separator + 1);
 }
 
-/**
- * Catalog order, so one set of scopes always reads the same way on every credential. A name the
- * catalog does not know sorts last, alphabetically, rather than being dropped.
- */
+/** Sort in catalog order. Unknown names sort last, alphabetically. */
 export function compareByCatalogOrder(a: string, b: string): number {
   const indexA = isApiScope(a) ? API_SCOPE_NAMES.indexOf(a) : API_SCOPE_NAMES.length;
   const indexB = isApiScope(b) ? API_SCOPE_NAMES.indexOf(b) : API_SCOPE_NAMES.length;
@@ -101,11 +93,8 @@ export function compareByCatalogOrder(a: string, b: string): number {
 }
 
 /**
- * A scope no team-scoped credential can ever exercise, because only account operations open it.
- *
- * Anything outside the public catalog answers true, which is what keeps this free of any internal
- * import: an internal scope is account-only by definition (the admin app refuses a team audience),
- * and an unrecognized name grants nothing anyway, so denying it to a team key is also correct.
+ * True for a scope that only account operations use. A name outside the public catalog returns
+ * true: admin scopes are account-only, and an unknown name grants nothing.
  */
 export function isAccountOnlyScope(scope: string): boolean {
   return isApiScope(scope) ? API_SCOPES[scope].accountOnly : true;
@@ -117,9 +106,8 @@ export const TEAM_KEY_SCOPES: ApiScope[] = API_SCOPE_NAMES.filter(
 );
 
 /**
- * The scopes a credential with this audience may hold. Granting a team key an account-only scope
- * writes a permission it can never use, so both the write paths and the principal resolver narrow
- * through here — the resolver too, because a key issued before this rule still holds those rows.
+ * The scopes a credential with this audience can hold. The principal resolver also filters
+ * through here, because older team keys can still store account-only scopes.
  */
 export function scopesForAudience<Scope extends string>({
   scopes,
@@ -131,19 +119,16 @@ export function scopesForAudience<Scope extends string>({
   return teamId ? scopes.filter((scope) => !isAccountOnlyScope(scope)) : scopes;
 }
 
-// Credential management is off-limits to unverified clients in both directions: minting keys is an
-// obvious escalation, and enumerating them tells an attacker which credentials exist to target.
+// Unverified clients cannot create or list API keys. Both help an attacker.
 const DCR_DENIED_SCOPES: ApiScope[] = ["api-keys:read", "api-keys:write"];
 
-// Anti-phishing ceiling for clients nobody has vouched for — which is every self-registration
-// through open DCR. Registration is anonymous, so a convincing-looking client is cheap to create;
-// what it may ask a user to approve is not. Verifying the app in /admin/oauth-apps lifts this.
+// The scope limit for unverified clients, which includes every open DCR registration. This limits
+// phishing. Verify the app in /admin/oauth-apps to remove the limit.
 export const DCR_ALLOWED_SCOPES: ApiScope[] = API_SCOPE_NAMES.filter(
   (scope) => !DCR_DENIED_SCOPES.includes(scope),
 );
 
-// Enforced in our consent handler, which decides the scope string passed to completeAuthorization,
-// so the clamp holds no matter what the client requested.
+// Our consent handler calls this before completeAuthorization, so the client request cannot widen it.
 export function clampScopesForClient({
   requestedScopes,
   isVerified,

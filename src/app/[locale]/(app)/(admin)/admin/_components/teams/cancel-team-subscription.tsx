@@ -72,8 +72,8 @@ export function CancelTeamSubscription({
         <DialogHeader>
           <DialogTitle>Cancel this team&apos;s subscription</DialogTitle>
           <DialogDescription>
-            Immediately, not at the end of the period. Cancelling is not refunding: issue a refund
-            by hand in Stripe if one is owed.
+            The subscription ends now, not at the end of the period. If a refund is owed, issue it
+            in Stripe.
           </DialogDescription>
         </DialogHeader>
 
@@ -82,8 +82,8 @@ export function CancelTeamSubscription({
             Current status: <span className="font-mono">{subscriptionStatus ?? "unknown"}</span>.
           </li>
           <li>
-            All {memberCount} {memberCount === 1 ? "member" : "members"} drop to the free plan
-            today, even though the period is paid for.
+            All {memberCount} {memberCount === 1 ? "member" : "members"} move to the Free plan
+            today, even if the period is paid for.
           </li>
           {openInvoices.count > 0 && openInvoices.currency ? (
             <li>
@@ -93,11 +93,11 @@ export function CancelTeamSubscription({
                 locale: DEFAULT_LOCALE,
               })}{" "}
               across {openInvoices.count} unpaid{" "}
-              {openInvoices.count === 1 ? "invoice" : "invoices"} stops being collected
-              automatically. Stripe does this on every cancel; the debt is not written off.
+              {openInvoices.count === 1 ? "invoice" : "invoices"} will no longer be charged
+              automatically. The customer still owes it.
             </li>
           ) : null}
-          <li>The Stripe customer, its invoice history, and saved cards all stay.</li>
+          <li>The Stripe customer, invoice history, and saved cards stay.</li>
         </ul>
 
         <Form {...form}>
@@ -112,7 +112,7 @@ export function CancelTeamSubscription({
                     <Textarea placeholder="Refund agreed with the customer" rows={2} {...field} />
                   </FormControl>
                   <FormDescription>
-                    Recorded on Stripe as the cancellation comment, so finance can reconstruct why.
+                    Saved in Stripe as the cancellation comment.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

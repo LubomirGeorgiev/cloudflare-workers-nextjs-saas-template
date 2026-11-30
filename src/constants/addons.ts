@@ -3,12 +3,9 @@ import addonsData from "./addons.json";
 import { v } from "@/lib/validation";
 import { deriveYearlyAmount, type BillingInterval, type TeamPlanLimits } from "@/constants/plans";
 
-// Plain-data add-on catalog — the subscription add-on counterpart of `plans.ts`, shared
-// by client components, server code, tests, and `pnpm stripe:setup`. Ships with an
-// "extra-seats" example; downstream projects edit entries here to sell recurring
-// add-ons on top of a paid plan.
-// No env access here: Stripe price IDs live server-only in `src/utils/plan-prices.ts`
-// under the STRIPE_PRICE_ADDON_<ID>[_YEAR] naming convention.
+// The add-on catalog as plain data, the add-on counterpart of `plans.ts`. Client, server, tests, and
+// `pnpm stripe:setup` read it. Stripe price IDs stay server-only in `src/utils/plan-prices.ts`,
+// under STRIPE_PRICE_ADDON_<ID>[_YEAR].
 
 // Not exported (repo lint keeps unused exports file-local): consumers work with
 // TEAM_ADDONS values, whose type is inferred.
@@ -26,7 +23,7 @@ interface TeamAddon {
   limits?: Partial<TeamPlanLimits>;
 }
 
-// Deliberately NOT `keyof typeof addonsData.addons` (unlike TeamPlanId): an emptied
+// Not `keyof typeof addonsData.addons` (unlike TeamPlanId): an emptied
 // downstream catalog would collapse it to `never`, and ids also arrive from stale DB
 // snapshots/Stripe/action input — so membership is checked at runtime via isTeamAddonId.
 export type TeamAddonId = string;

@@ -5,12 +5,9 @@ export const VINEXT_CACHE_PREFIX = "vinext-cache";
 export const MARKDOWN_PAGE_CACHE_PREFIX = "md-page:";
 
 /**
- * Every key space app code owns in KV_STORE, in one place.
- *
- * `OAUTH_KV` is a second binding onto this same namespace (the OAuth provider hardcodes the name),
- * so the only thing keeping the two apart is prefix disjointness. Key builders import from here
- * rather than inlining a literal, which is what lets `kv-prefixes.test.ts` prove the property
- * instead of asserting against a hand-copied list that can silently fall behind.
+ * Every key space that app code owns in KV_STORE. `OAUTH_KV` binds the same namespace, so only the
+ * prefixes keep the two apart. Key builders import from here, so `kv-prefixes.test.ts` can check
+ * that the sets do not overlap.
  */
 export const APP_KV_PREFIXES = {
   vinextCache: VINEXT_CACHE_PREFIX,

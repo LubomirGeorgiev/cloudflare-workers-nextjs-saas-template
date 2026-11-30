@@ -5,7 +5,7 @@ import { API_ID_EXAMPLES, idField, teamIdField, tokenField } from "@/schemas/fie
 const teamMemberEmailField = emailString();
 
 // The invite dialog collects only the email; the action adds team + role. Both sides share
-// one email rule so client and server can never drift apart.
+// one email rule, so client and server validate the same way.
 export const inviteMemberFormSchema = v.object({
   email: teamMemberEmailField,
 });

@@ -21,9 +21,8 @@ export const teamRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.teams],
       summary: "List the caller's teams",
       description:
-        "Lists every team the authenticated account is an active member of, with the account's " +
-        "role in each. Teams whose membership is inactive or expired are omitted. A team-scoped API " +
-        "key lists only the single team it is scoped to.",
+        "Lists the teams where the account is an active member, with its role in each team. " +
+        "Inactive and expired memberships are left out. A team API key lists only its own team.",
       scope: "teams:read",
       audience: "any",
       responses: {
@@ -41,9 +40,9 @@ export const teamRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.teams],
       summary: "Create a team",
       description:
-        "Creates a team owned by the authenticated account, which also becomes its first member. " +
-        "The slug is derived from the name. Fails with 403 when the account is at its team limit. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Creates a team. The account becomes its owner and first member. The slug comes from the " +
+        "name. Returns the team. Returns 403 when the account is at its team limit. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "teams:write",
       audience: "account",
       responses: {
@@ -62,8 +61,8 @@ export const teamRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.teams],
       summary: "Get a team",
       description:
-        "Returns one team the authenticated account belongs to. Teams the account is not an " +
-        "active member of answer 404, never 403, so team ids cannot be probed.",
+        "Returns one team that the account belongs to. A team where the account is not an " +
+        "active member returns 404.",
       scope: "teams:read",
       audience: "team",
       responses: {
@@ -82,8 +81,8 @@ export const teamRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.teams],
       summary: "Rename a team",
       description:
-        "Changes a team's display name. Requires the `edit_team_settings` permission on that team. " +
-        "The slug is deliberately left alone so existing links and invitations keep working.",
+        "Changes a team's display name and returns the team. Requires the `edit_team_settings` " +
+        "permission on that team. The slug does not change.",
       scope: "teams:write",
       audience: "team",
       responses: {
@@ -100,7 +99,7 @@ export const teamRoutes = new Hono<ApiEnv>()
     },
   );
 
-// Picks each field, so a field added to TeamSummary for the app never leaks into the public contract.
+// Pick each field, so a new TeamSummary field does not leak into the public contract.
 function toTeamDto(team: TeamSummary): v.InferOutput<typeof teamSchema> {
   return {
     id: team.id,

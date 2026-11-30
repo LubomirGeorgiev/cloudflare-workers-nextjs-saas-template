@@ -9,10 +9,10 @@ Related surfaces on the deployed site: `/docs/authentication` for how credential
 
 ## Adding an endpoint
 
-Mount your own router on the API registry's extension seam and it inherits the whole chain: bearer
-authentication, the bridge that lets the existing service layer authorize a bearer caller,
-per-credential rate limiting, and problem+json errors. Handlers should call the same service
-functions the app's own server actions call, rather than reimplementing the rules.
+Mount your own router on `registerCustomRoutes`. It gets bearer authentication, the bridge that
+lets the service layer authorize a bearer caller, per-credential rate limiting, and problem+json
+errors. Handlers call the same service functions as the app's server actions. Do not implement the
+rules again.
 
 Declare the operation itself with the `apiOperation` helper, spread ahead of the route's validators:
 
@@ -47,17 +47,20 @@ consent screen, the security schemes, and the tool filter all read.
 
 ## Audience
 
-An API key created for a team may only ever act on that team. Every operation therefore declares an
-audience alongside its scope: `"account"` for account-level operations (profile, sessions, key
-management, creating a team), `"team"` for anything addressing a team through a `teamId` path
-parameter, and `"any"` for the few that serve both and narrow their own result. A route that
-declares none fails the route-table audit in the API integration tests, so this cannot be forgotten
-rather than decided. Like a scope, an audience only ever narrows the credential owner's live
-permissions; team permissions are still checked against D1 on every request.
+An API key created for a team can act only on that team. So every operation declares an audience
+with its scope:
 
-`scope` is required, so it cannot be forgotten. Write `null` only for a read-only operation that
-must answer whatever the caller holds. `getCredential` is the one in the template, and the
-route-table audit fails any other operation that declares `null`. Everything else names a scope.
+- `"account"` for account operations (profile, sessions, key management, team creation).
+- `"team"` for an operation on a team through a `teamId` path parameter.
+- `"any"` for the few operations that serve both and narrow their own result.
+
+A route that declares no audience fails the route-table audit in the API integration tests. Like a
+scope, an audience only narrows the owner's permissions. The API still checks team permissions
+against D1 on every request.
+
+`scope` is required. Write `null` only for a read-only operation that must answer any caller.
+`getCredential` is the only such operation in the template, and the route-table audit fails any
+other operation that declares `null`. Everything else names a scope.
 
 A scope reachable only by `"account"` operations is flagged `accountOnly` in the catalog, and a
 team key can neither be granted it nor resolve with it. Add a scope and you have to set the flag;
@@ -88,25 +91,24 @@ stable sources and dynamic registration as the compatibility fallback.
 ## Tools follow endpoints
 
 There is no hand-written tool list. Each documented operation becomes one MCP tool named after its
-`operationId`, with input and output schemas taken from the document, which is why an operation's
-summary and description are agent-facing text rather than decoration. Keep `operationId`s stable:
-renaming one renames a tool that clients may already be configured against.
+`operationId`, with input and output schemas from the document. So agents read an operation's
+summary and description. Keep `operationId`s stable: a rename renames a tool that clients may
+already use.
 
 Path, query, and body fields flatten into one argument object, so they must not share a name (nor
-claim the reserved `body` argument a non-object request body rides in): derivation refuses such an
-operation with an error naming it and the colliding fields, rather than silently dropping the
-field. Generation derives the tool surface and throws it away for exactly this reason, so the
-collision fails `pnpm build` — and `pnpm run test:integration`, which generates the document too.
+use the reserved `body` argument that holds a non-object request body). The derivation refuses
+such an operation with an error that names it and the conflicting fields. Document generation also
+derives the tools and discards them, so the conflict fails `pnpm build` and
+`pnpm run test:integration`, which also generates the document.
 
 ## Where to make each change
 
-Each of these files is a deliberate seam, so a fork can add its own surface without editing
-anything else.
+A fork can add its own surface in these files, with no edits elsewhere.
 
 | File | What it owns |
 | --- | --- |
 | `src/api/index.ts` | Mount extra routers on `registerCustomRoutes`; they inherit auth, rate limiting, and error handling. |
-| `src/api/operation.ts` | `apiOperation`, the one place a route declares its scope, audience, and document metadata. |
+| `src/api/operation.ts` | `apiOperation`, where a route declares its scope, audience, and document metadata. |
 | `src/schemas/api/` | Valibot request and response schemas for the API routes. |
 | `src/lib/api/scopes.ts` | The scope catalog, its descriptions, and the ceiling applied to self-registered OAuth clients. |
 | `src/mcp/tool-overrides.ts` | Rename, re-describe, or hide a derived tool, keyed by `operationId`. |
@@ -115,7 +117,6 @@ anything else.
 
 ## Keeping it agent-readable
 
-Write route descriptions for a model that has nothing but the document to go on: what the operation
-does, what it changes, and what it returns. Machine responses stay untranslated on purpose — errors
-carry stable codes instead of localized prose — so human copy belongs in the message catalogs and
-the contract belongs in the schemas.
+Write route descriptions for a model that has only the document: what the operation does, what it
+changes, and what it returns. Do not translate machine responses. Errors have stable codes, not
+localized text. Put human copy in the message catalogs and the contract in the schemas.

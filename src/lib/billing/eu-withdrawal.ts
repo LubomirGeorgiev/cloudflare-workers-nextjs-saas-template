@@ -181,10 +181,9 @@ export async function withdrawFromContract({
 }
 
 /**
- * The resume job. Only the job whose run time matches `eu_resume_at` continues, so one chain runs
- * per withdrawal. It stops when all is done, when staff must act and the receipt is sent, or after
- * the maximum age.
- * A failed reschedule throws, so the queue retries the same message, which still owns the chain.
+ * The resume job. Only the job whose run time equals `eu_resume_at` continues. It stops when done,
+ * when staff must act and the receipt is sent, or at the maximum age. A failed reschedule throws,
+ * so the queue retries the message. See docs/eu-withdrawal.md.
  */
 export async function resumeWithdrawal({
   teamId,

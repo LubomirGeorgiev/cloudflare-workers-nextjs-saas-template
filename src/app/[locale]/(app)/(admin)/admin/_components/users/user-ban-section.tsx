@@ -18,7 +18,7 @@ import { UnbanUserDialog } from "./unban-user-dialog"
 
 const ABSOLUTE_DATE_FORMAT = "PPpp"
 
-/** One owned team, stated as consequences rather than as data. */
+/** One owned team, with what the ban does to it. */
 function OwnedTeamRow({ team }: { team: TeamBillingRisk }) {
   const otherMembers = Math.max(team.memberCount - 1, 0)
 
@@ -36,9 +36,9 @@ function OwnedTeamRow({ team }: { team: TeamBillingRisk }) {
       </div>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         {team.stripeSubscriptionId ? (
-          <li>Its subscription is cancelled immediately. There is no refund and no credit.</li>
+          <li>The subscription is cancelled now, with no refund or credit.</li>
         ) : (
-          <li>No active subscription; nothing to cancel.</li>
+          <li>No subscription to cancel.</li>
         )}
         {otherMembers > 0 ? (
           <li className="font-medium text-foreground">
@@ -54,8 +54,9 @@ function OwnedTeamRow({ team }: { team: TeamBillingRisk }) {
               locale: DEFAULT_LOCALE,
             })}{" "}
             across {team.openInvoices.count} unpaid{" "}
-            {team.openInvoices.count === 1 ? "invoice" : "invoices"} stops being collected
-            automatically. The debt is not written off; re-enable it per invoice in Stripe.
+            {team.openInvoices.count === 1 ? "invoice" : "invoices"} will no longer be charged
+            automatically. The customer still owes it. To collect it, turn collection back on for
+            each invoice in Stripe.
           </li>
         ) : null}
       </ul>
@@ -68,8 +69,9 @@ function BanImpactSummary({ impact }: { impact: Awaited<ReturnType<typeof getUse
     <div className="space-y-4 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
       <p className="flex items-center gap-2 font-medium">
         <AlertTriangle className="h-4 w-4" />
-        This cannot be undone. Lifting the ban does not restore the subscription — the team has to
-        subscribe again, and the unused part of the period is not refunded.
+        Lifting the ban later restores sign-in only. It doesn&apos;t bring back API keys, connected
+        apps, sent invitations, or cancelled subscriptions, and it doesn&apos;t refund unused paid
+        time.
       </p>
 
       <p>
@@ -91,12 +93,12 @@ function BanImpactSummary({ impact }: { impact: Awaited<ReturnType<typeof getUse
           </ul>
         </div>
       ) : (
-        <p>They own no team, so no subscription is cancelled.</p>
+        <p>They own no teams. No subscription is cancelled.</p>
       )}
 
       {impact.memberOnlyTeams.length > 0 ? (
         <div className="space-y-1">
-          <p className="font-medium">Teams they only belong to — not affected</p>
+          <p className="font-medium">Teams they&apos;re a member of (not affected)</p>
           <ul className="list-disc pl-5 text-muted-foreground">
             {impact.memberOnlyTeams.map((team) => (
               <li key={team.teamId}>
@@ -181,15 +183,14 @@ export async function UserBanSection({ userId }: { userId: string }) {
           Account suspension
         </CardTitle>
         <CardDescription>
-          A ban keeps the account and takes away every way to authenticate. It never deletes
-          anything, never removes a team member, and never transfers ownership.
+          A ban keeps the account but blocks sign-in and API access. Team memberships and team
+          ownership don&apos;t change.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {impact.isAdmin ? (
           <p className="text-sm text-muted-foreground">
-            This account is an admin. Change its role to <code>user</code> before banning it, so a
-            banned account is never an admin account.
+            This account is an admin. Change its role to <code>user</code> before you ban it.
           </p>
         ) : impact.isBanned ? (
           <div className="space-y-4">
@@ -198,9 +199,9 @@ export async function UserBanSection({ userId }: { userId: string }) {
             </p>
             {cancellationPending.length > 0 ? (
               <p className="text-sm text-destructive">
-                Subscription cancellation pending on{" "}
-                {cancellationPending.map((team) => team.teamName).join(", ")}. A retry job is
-                queued; check back, and cancel by hand in Stripe if it stays stuck.
+                Subscription cancellation is still pending for{" "}
+                {cancellationPending.map((team) => team.teamName).join(", ")}. It isn&apos;t confirmed
+                yet. Check the subscription in Stripe, and cancel it there if it is still active.
               </p>
             ) : null}
             <UnbanUserDialog

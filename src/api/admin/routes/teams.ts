@@ -31,15 +31,17 @@ export const adminTeamRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.teams],
       summary: "Cancel a team's subscription",
       description:
-        "Cancels the team's Stripe subscription immediately, as staff rather than as a member. " +
-        "Every member drops to the free plan at once, even though the current period is paid " +
-        "for, and no member is removed from the team. This never refunds anything: a refund is " +
-        "issued by hand in Stripe. It bills any usage and pending prorations already owed, and " +
-        "credits nothing for unused time. Stripe also stops collecting the customer's open " +
-        "invoices automatically — that debt is not written off, but nothing chases it any more. " +
-        "The Stripe customer, its invoice history, and its saved cards all stay, so the team can " +
-        "subscribe again later. `reason` is recorded on Stripe as the cancellation comment. A " +
-        "team with no subscription answers `cancelled: false` rather than failing.",
+        "Cancels the team's Stripe subscription now, as staff. Effects:\n" +
+        "- The team moves to the free plan at once, even if the current period is paid. No " +
+        "member is removed.\n" +
+        "- Nothing is refunded. Issue refunds by hand in Stripe.\n" +
+        "- Usage and pending prorations that are owed are billed. Unused time is not credited.\n" +
+        "- Stripe stops automatic collection of every open invoice of the customer. The debt " +
+        "stays. Staff can restart collection for each invoice in Stripe.\n" +
+        "- The Stripe customer, invoices, and saved cards stay, so the team can subscribe " +
+        "again.\n\n" +
+        "`reason` becomes the cancellation comment in Stripe. A team with no subscription " +
+        "returns `cancelled: false`.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({
@@ -67,15 +69,17 @@ export const adminTeamRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.teams],
       summary: "Get a team's plan limits and staff overrides",
       description:
-        "Returns the plan limits of one team: `planLimits` (the plan with its add-ons, or the "
-        + "Free limits when `isActive` is false), `overrides` (only the keys that staff set, as "
-        + "stored), `appliedOverrides` (the stored keys in effect now), and `limits` (what the "
-        + "team gets). `isActive` false means a paid plan with no paid access, for example a "
-        + "failed payment: the overrides are suspended, and only the keys below the Free values "
-        + "stay in `appliedOverrides`. They apply again when the payment succeeds. "
-        + "`hideFromCustomer` true means the customer dashboard shows no statement that the "
-        + "limits are custom; the limits apply either way. The limits use the units of the plan "
-        + "catalog.",
+        "Returns the plan limits of one team, in the units of the plan catalog:\n"
+        + "- `planLimits`: the plan limits with add-ons. The Free limits when `isActive` is "
+        + "false.\n"
+        + "- `overrides`: the keys that staff set, as stored.\n"
+        + "- `appliedOverrides`: the overrides in effect now.\n"
+        + "- `limits`: the limits the team gets.\n"
+        + "- `isActive`: false when a paid plan has no paid access, for example after a failed "
+        + "payment. Then only overrides below the Free values apply. The others apply again "
+        + "when the payment succeeds.\n"
+        + "- `hideFromCustomer`: true when the customer dashboard does not show that the "
+        + "limits are custom. The limits apply in both cases.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "The team's limits.", schema: adminTeamLimitsSchema }),
@@ -91,20 +95,21 @@ export const adminTeamRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.teams],
       summary: "Set or remove a team's plan limit overrides",
       description:
-        "Replaces the staff limit overrides of one team, for a custom deal. `overrides` is the "
-        + "full new set: a key that is absent goes back to the plan value, and `{}` removes every "
-        + "override. An override replaces the plan value, add-ons included; it is not added to "
-        + "it. It stays when the plan changes while the team pays. On a paid plan with no paid "
-        + "access (for example a failed payment) it is suspended: only the keys below the Free "
-        + "values apply, and the rest apply again when the payment succeeds. When the "
-        + "subscription ends, every key at or above the Free value is removed for good. "
-        + "`hideFromCustomer` true removes the \"Custom limits\" card from the customer billing "
-        + "page, so nothing tells the customer that staff set the limits. It changes no limit: "
-        + "refusals keep the effective values. Absent means false, and it is not stored with no "
-        + "override. Each key has a minimum and a maximum; a value outside them is refused. A "
-        + "lower limit deletes nothing: the team keeps its data and cannot add more. `reason` is "
-        + "required and goes to the audit log with the change. Returns the limits as "
-        + "`adminGetTeamLimits` does.",
+        "Replaces the staff limit overrides of one team, for a custom deal. Returns the limits "
+        + "in the same shape as `adminGetTeamLimits`.\n"
+        + "- `overrides` is the full new set. A missing key goes back to the plan value. `{}` "
+        + "removes all overrides.\n"
+        + "- An override replaces the plan value, including add-ons. It is not added to it.\n"
+        + "- Overrides stay when a paying team changes plan. After a failed payment, only keys "
+        + "below the Free values apply until the payment succeeds. When the subscription ends, "
+        + "keys at or above the Free values are deleted.\n"
+        + "- Each key has a minimum and a maximum. A value outside them fails.\n"
+        + "- A lower limit deletes no data. The team cannot add more until it is under the "
+        + "limit.\n"
+        + "- `hideFromCustomer: true` hides the \"Custom limits\" card on the customer billing "
+        + "page. The limits do not change. It defaults to false, and is saved only with at least "
+        + "one override.\n"
+        + "- `reason` is required and goes to the audit log.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({ description: "The team's limits with the new overrides.", schema: adminTeamLimitsSchema }),

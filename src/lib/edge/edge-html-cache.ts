@@ -121,8 +121,8 @@ function buildEdgeHtmlCacheTag(servedPathname: string): string {
   return `${EDGE_HTML_CACHE_TAG_PREFIX}:${getBuildId()}:${servedPathname}`.replaceAll(",", "");
 }
 
-// Hand-rolled on purpose: the only cookie parsers here are Hono's, and this module answers the
-// warm read path, so it must not drag the API framework in for two lookups per request.
+// A small parser here, because the only other cookie parsers are Hono's, and this warm read path
+// must not load the API framework for two lookups per request.
 function readCookie({ headers, name }: { headers: Headers; name: string }): string | null {
   const cookie = headers.get("cookie");
 
@@ -157,10 +157,8 @@ function isPublicPagePathname(pathname: string): boolean {
 }
 
 /**
- * The stored copy this request may read and write, or `null` when it must reach the app.
- *
- * Decided from the URL and the request headers alone. Call it after the Markdown branch of
- * `worker-entrypoint.ts`: an `Accept: text/markdown` request has already been answered there.
+ * The stored copy that this request can read and write, or `null` to go to the app. Decided from
+ * the URL and headers. Call it after the Markdown branch of `worker-entrypoint.ts`.
  */
 export function resolveEdgeHtmlCacheEntry({
   headers,
@@ -336,8 +334,8 @@ export function storeEdgeHtmlPage({
 
   // In `waitUntil`, so the zone lookup never delays the visitor.
   ctx.waitUntil((async () => {
-    // The Cache API reads this header and ignores the page's own `no-store`, which is what lets the
-    // visitor keep an uncacheable response while the copy is still stored.
+    // The Cache API reads this header and ignores the page's `no-store`. So the visitor keeps an
+    // uncacheable response, and the copy is still stored.
     headers.set("cache-control", selectEdgeHtmlCacheControl({
       zonePurgeConfigured: await isZonePurgeConfiguredForStore(),
     }));

@@ -152,12 +152,9 @@ const teamInvitationEmailJobPayloadSchema = v.object({
   }),
 });
 
-// The two staff-initiated notices. Neither carries a `locale`: both are fixed English (see the
-// justification beside their templates in `src/utils/email.tsx`).
-//
-// Neither carries the staff-only internal reason either, and that is the whole guarantee: it is
-// not filtered out on the way here, it has nowhere to go. Grep `internalReason` — nothing under
-// `src/utils/email.tsx` or this union mentions it.
+// The two staff notices. They have no `locale`, because both are in English (see their templates
+// in `src/utils/email.tsx`). They have no field for the internal reason, so it cannot reach the
+// email. See "The two reasons" in docs/account-suspension-and-blocklist.md.
 const banNoticeEmailJobPayloadSchema = v.object({
   to: nonEmptyString,
   template: v.literal(EMAIL_TEMPLATE_TYPES.BAN_NOTICE),

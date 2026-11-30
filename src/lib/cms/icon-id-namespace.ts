@@ -14,10 +14,8 @@ export function readQuotedGroups(
 }
 
 /**
- * Puts `namespace` in front of every id in an icon document and every `url(#…)` or `href="#…"`
- * that points at one. A document with no ids comes back untouched, which is most of them.
- *
- * Kept free of server imports: `CmsIcon` also runs it in the browser, once per rendered copy.
+ * Prefixes `namespace` to every id in an icon document and every `url(#…)` or `href="#…"` to one.
+ * No server imports: `CmsIcon` also runs it in the browser, once per rendered copy.
  */
 export function prefixIconIds({ markup, namespace }: { markup: string; namespace: string }): string {
   ICON_ID_ATTRIBUTE_PATTERN.lastIndex = 0;

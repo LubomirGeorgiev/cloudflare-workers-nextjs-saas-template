@@ -22,11 +22,9 @@ interface ActionErrorKeyedMessage {
 
 export type ActionErrorMessage = string | ActionErrorKeyedMessage;
 
-// Prefer the `(code, { key, params })` form: throw sites stay free of
-// translation (and stay sync); `actionClient` translates the key once in
-// `handleServerError` and surfaces it to clients as a stable `reason` for
-// branching. The plain-string form remains for messages translated at the
-// throw site (legacy convention) — those pass through untranslated.
+// Prefer the `(code, { key, params })` form: the throw site stays sync and does not translate.
+// `actionClient` translates the key in `handleServerError` and sends it as a stable `reason`. The
+// older plain-string form passes through untranslated.
 export class ActionError extends Error {
   readonly code: string;
   readonly messageKey?: ActionErrorMessageKey;

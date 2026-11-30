@@ -559,7 +559,7 @@ export function VersionHistory({
       window.onbeforeunload = null;
       // A refresh does not re-seed the editor form, so reload; the next page shows the toasts.
       reloadAfterCmsWrite({
-        successMessage: data?.scheduleCleared ? SCHEDULE_CLEARED_MESSAGE : "Entry reverted successfully",
+        successMessage: data?.scheduleCleared ? SCHEDULE_CLEARED_MESSAGE : "Entry reverted",
         write: data,
       });
     },
@@ -570,7 +570,7 @@ export function VersionHistory({
 
   const { execute: deleteVersion, isExecuting: isDeleting } = useAction(deleteCmsEntryVersionAction, {
     onSuccess: () => {
-      toast.success("Version deleted successfully");
+      toast.success("Version deleted");
       if (selectedVersion) {
         setSelectedVersion(null);
       }
@@ -931,9 +931,9 @@ export function VersionHistory({
     <AlertDialog open={deleteVersionId !== null} onOpenChange={(open) => !open && setDeleteVersionId(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+          <AlertDialogTitle>Delete this version?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete this version.
+            You can&apos;t undo this.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -954,7 +954,7 @@ export function VersionHistory({
         <AlertDialogHeader>
           <AlertDialogTitle>Restore this version?</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to revert to this version? Current changes will be saved as a new version before reverting.
+            Your current content is saved as a new version first.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

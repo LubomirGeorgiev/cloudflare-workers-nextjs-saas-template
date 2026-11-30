@@ -4,7 +4,7 @@ import { CMS_CACHE_PURGE_OK, CMS_PURGE_STATUS } from "@/constants/cache-purge";
 
 import { selectCmsPurgeWarning, stashReloadToast, takeReloadToast } from "./zone-purge-warning";
 
-const SUCCESS_MESSAGE = "Entry reverted successfully";
+const SUCCESS_MESSAGE = "Entry reverted";
 const RELOAD_TOAST = { successMessage: SUCCESS_MESSAGE, cachePurge: CMS_CACHE_PURGE_OK };
 const ZONE_FAILED = { ...CMS_CACHE_PURGE_OK, zone: CMS_PURGE_STATUS.FAILED };
 const ZONE_UNCONFIGURED = { ...CMS_CACHE_PURGE_OK, zone: CMS_PURGE_STATUS.UNCONFIGURED };

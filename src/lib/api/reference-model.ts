@@ -12,10 +12,9 @@ import {
 } from "@/lib/api/openapi-walk";
 import { describeApiScope, isApiScope } from "@/lib/api/scopes";
 
-// Pure view model behind `/docs/api`: turns the generated OpenAPI 3.1 document into rows a server
-// component can render without a spec-viewer library. Deliberately free of `server-only`, of React,
-// and of any runtime import, so the whole mapping is unit-testable. MCP tool names are passed in
-// rather than derived here: the docs view model must not depend on the MCP package's policy.
+// The view model for `/docs/api`: turns the OpenAPI 3.1 document into rows to render. No
+// `server-only`, React, or runtime imports, so unit tests can run it. MCP tool names are passed in,
+// so this module does not depend on the MCP rules.
 
 /** Nested schemas stop expanding here; deeper shapes stay in the JSON example instead. */
 const MAX_FIELD_DEPTH = 3;
@@ -50,8 +49,7 @@ type McpToolNames = ReadonlyMap<string, string>;
 
 const EMPTY_TOOL_NAMES: McpToolNames = new Map();
 
-// Placeholder values keyed by JSON Schema `format`, so an example reads like a real payload rather
-// than like the word "string" repeated.
+// Placeholder values by JSON Schema `format`, so an example looks like a real payload.
 const EXAMPLE_BY_FORMAT: Record<string, string> = {
   email: "user@example.com",
   uri: "https://example.com",
@@ -171,9 +169,8 @@ interface ResolvedSchema {
   unionLabels: string[];
 }
 
-// OpenAPI 3.1 spells "nullable" three ways: `anyOf`/`oneOf` with a null branch, or `type` as an
-// array. All three must collapse to one field row plus a nullable flag, or every optional column
-// in the docs would read as an unexplained union.
+// OpenAPI 3.1 writes "nullable" three ways: `anyOf`/`oneOf` with a null branch, or `type` as an
+// array. Show all three as one field row with a nullable flag.
 function resolveSchema(input: unknown): ResolvedSchema {
   const schema = asSchemaObject(input);
 
@@ -528,8 +525,7 @@ function buildSchemaView({
   };
 }
 
-// The "else first key" arm is what keeps `application/problem+json` responses: the JSON media type
-// alone would drop every error schema.
+// Fall back to the first key, so `application/problem+json` error schemas are kept.
 function preferredMediaType(content: Record<string, unknown> | undefined): string | null {
   if (!content) {
     return null;

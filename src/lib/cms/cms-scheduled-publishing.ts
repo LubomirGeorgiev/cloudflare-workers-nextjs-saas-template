@@ -9,11 +9,8 @@ import { PUBLISH_STATE_CHANGES } from "@/lib/cms/cms-invalidation-scopes";
 import { finalizePublishedEntry } from "@/lib/cms/entry/publishing";
 
 /**
- * The queue timer's entry point. It owns only the due check; what publishing an entry means lives
- * in `@/lib/cms/entry/publishing`, which the editor and the internal admin API call as well.
- *
- * No version row is written here: the editor already recorded one when it moved the entry to
- * `scheduled`, and this path completes that recorded decision rather than making a new one.
+ * The queue timer's entry point. It checks only whether the entry is due: `@/lib/cms/entry/publishing`
+ * publishes. It writes no version row, because the editor wrote one when it scheduled the entry.
  */
 export async function publishScheduledCmsEntryIfDue({
   entryId,

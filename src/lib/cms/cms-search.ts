@@ -384,10 +384,9 @@ async function getCachedCmsSearchResults({
 // oxlint-disable-next-line project/no-unused-module-exports -- CMS modules intentionally expose helpers for admin/tooling extensions.
 export type DocsSearchResult = CmsSearchResult;
 
-// Route hits carry no bm25 score to blend with, so the two halves are ordered by match strength
-// rather than by one number: a title or heading hit outranks a CMS body hit, a body-only hit trails
-// it. Route search stays on even where the CMS collection has search disabled — those pages exist
-// either way.
+// Route hits have no bm25 score, so the merge sorts by match strength: a title or heading hit ranks
+// above CMS body hits, and a body-only hit ranks below them. Route search stays on when CMS search
+// is off.
 function mergeDocsSearchResults({
   entryResults,
   routeResults,

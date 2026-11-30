@@ -11,16 +11,9 @@ import type { ApiEnv } from "@/api/types";
 import { assertAdminPrincipal } from "@/lib/admin/admin-principal";
 import type { AdminScope } from "@/lib/api/admin-scopes";
 
-// The admin twin of `src/api/operation.ts`: one declaration per internal operation, emitting both
-// the document metadata and the guard, so a documented scope and an enforced one cannot drift.
-//
-// Deliberately a separate helper rather than a mode on `apiOperation`. `apiOperation` takes an
-// `ApiScope` and `adminOperation` takes an `AdminScope`, so the type system alone stops an admin
-// scope reaching a public route or a public scope guarding an internal one — neither is expressible.
-//
-// There is no `audience` parameter: every admin operation is account-level, and `assertAdminPrincipal`
-// asserts that itself. Nor is there an `x-mcp` opt-out — the internal MCP server is staff-only, so
-// every internal operation is offered there.
+// The admin version of `src/api/operation.ts`. It emits the document metadata and the scope guard
+// from one declaration. A separate helper, so the types stop an admin scope on a public route. No
+// `audience` or `x-mcp` option: all admin operations are account-level and all go to the admin MCP.
 
 interface AdminOperationPolicy {
   operationId: string;
@@ -28,7 +21,7 @@ interface AdminOperationPolicy {
   scope: AdminScope;
 }
 
-// Its own marker, so an internal policy is never readable through the public reader.
+// A separate marker, so the public reader cannot read an internal policy.
 const adminPolicyMarker = createPolicyMarker<AdminOperationPolicy>("__adminOperationPolicy");
 
 type AdminOperationSpec = Omit<DescribeRouteOptions, "security" | "responses"> &

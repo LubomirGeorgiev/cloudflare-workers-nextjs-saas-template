@@ -3,12 +3,9 @@ import "server-only";
 import { getCurrentSession } from "@/utils/auth";
 import { withRateLimit, type RateLimitConfig } from "@/utils/with-rate-limit";
 
-// Charges an authenticated surface to the caller instead of their IP. The IP key puts a whole
-// office — or a whole IPv6 /64 — on one budget, so one person browsing settings locks out everyone
-// else. Anonymous callers still fall back to the IP key, which is what bounds credential abuse.
-//
-// Lives outside `with-rate-limit.ts` on purpose: that module is imported by the API/MCP hot path,
-// which must not pull in auth and its session/DB dependencies. See docs/worker-hot-path-and-bundle-size.md.
+// Rate-limits an authenticated caller by user, not by IP: one IP can be a full office. Anonymous
+// callers still use the IP key. This is a separate module because the API and MCP hot path imports
+// `with-rate-limit.ts` and must not load auth. See docs/worker-hot-path-and-bundle-size.md.
 export async function withUserRateLimit<T>(
   action: () => Promise<T>,
   config: RateLimitConfig

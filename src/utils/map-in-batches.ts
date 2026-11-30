@@ -1,10 +1,8 @@
 import { chunk } from "@/utils/chunk";
 
 /**
- * Runs `fn` over every item, at most `batchSize` at a time, and returns the results in order.
- *
- * The bounded alternative to `Promise.all(items.map(...))`: a Worker has a hard subrequest budget
- * and D1/KV fan-out has to stay inside it, so an unbounded list must never be dispatched at once.
+ * Runs `fn` over every item, at most `batchSize` at a time, and returns the results in order. Use it
+ * instead of `Promise.all` on an unbounded list, to stay inside the Worker subrequest limit.
  */
 export async function mapInBatches<T, R>({
   items,

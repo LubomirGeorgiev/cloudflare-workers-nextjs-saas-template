@@ -14,10 +14,8 @@ import {
 } from "@/schemas/limit-overrides.schema";
 import { getStripeSubscriptionTransitionPolicy } from "@/constants/subscription-lifecycle";
 
-// Backstop for lost/delayed webhooks: paid access lapses this long after the recorded
-// period end even if the status was never updated. Stripe retries failed webhook
-// deliveries for up to 3 days, and every renewal refreshes planExpiresAt, so a healthy
-// subscription never comes near this window.
+// Fallback for lost webhooks: paid access ends this long after the period end, even if the status
+// did not change. Stripe retries webhooks for up to 3 days, and each renewal moves planExpiresAt.
 const EXPIRY_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 
 export interface TeamEntitlements {

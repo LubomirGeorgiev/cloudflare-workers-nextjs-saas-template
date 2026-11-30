@@ -8,10 +8,8 @@ import { Button } from "@/components/ui/button";
 import { formatApiKeyHint } from "@/utils/api-key-format";
 import { RelativeDateCell } from "./relative-date-cell";
 
-// One listing for both admin key pages, and the same reading a user gets in their own settings:
-// the shared ledger row, with this surface's own revoke. They differ only in the subject fact — the
-// user page names a team, the team page an owner — which is why that is the only copy a caller
-// passes. Literal English, like the rest of the admin subtree.
+// The key list for the admin user and team pages. Each page passes only its subject fact: the user
+// page names a team, the team page an owner.
 
 /** Everything both admin key listings hold; each page adds one fact of its own on top. */
 interface AdminApiKeyRow {
@@ -65,8 +63,8 @@ export function AdminApiKeysLedger<TKey extends AdminApiKeyRow>({
                 />
               }
               triggerLabel="Revoke"
-              title="Revoke API key"
-              description={`${apiKey.name} stops working and cannot be restored. Anything using it has to be issued a new key.`}
+              title="Revoke this API key?"
+              description={`${apiKey.name} stops working, and you can't restore it. Anything that uses it needs a new key.`}
               confirmLabel="Revoke"
               pendingLabel="Revoking…"
               onConfirm={() => onRevoke(apiKey)}

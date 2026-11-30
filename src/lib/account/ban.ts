@@ -17,11 +17,8 @@ export function isBanned(user: BannableUser): boolean {
 }
 
 /**
- * Refuse a banned account with its own message, never "invalid credentials": somebody whose
- * account was suspended has to know to contact support rather than keep trying passwords.
- *
- * Call this AFTER the credential verifies. Checking first would turn every sign-in form into an
- * oracle for which addresses are banned.
+ * Refuse a banned account with its own message, not "invalid credentials", so the person contacts
+ * support. Call this after the credential verifies, or the form reveals which addresses are banned.
  */
 export function assertNotBanned(user: BannableUser): void {
   if (isBanned(user)) {

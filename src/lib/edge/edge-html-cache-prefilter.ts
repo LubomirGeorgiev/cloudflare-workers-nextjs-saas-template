@@ -5,11 +5,8 @@ import { shouldLocalizePathname } from "@/i18n/localized-paths";
 const PREFILTER_ROUTER_HEADER = "rsc";
 
 /**
- * Cheap prefilter, deliberately broader than the real gate: `worker-entrypoint.ts` runs it on every
- * request to decide whether to import the cache module at all, so it reads no route table.
- *
- * `resolveEdgeHtmlCacheEntry` calls it first, which is what keeps it a superset by construction: a
- * request this refuses can never resolve to an entry, so widening the gate can never be silent.
+ * A cheap check, broader than the real gate, that decides whether to import the cache module. It
+ * reads no route table. `resolveEdgeHtmlCacheEntry` calls it first, so it always covers the gate.
  */
 export function mayBeStoredHtmlPage({
   headers,

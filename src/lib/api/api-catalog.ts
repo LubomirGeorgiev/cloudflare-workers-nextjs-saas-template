@@ -18,13 +18,8 @@ import {
 import { STATIC_API_DOCUMENT_EDGE_CACHE_CONTROL } from "@/constants/cache-control";
 import { buildAbsoluteMarkdownPageUrl } from "@/lib/markdown-pages/page-paths";
 
-// The RFC 9727 API catalog: one linkset (RFC 9264) naming every API this deployment publishes and
-// where each one is described, served from `/.well-known/api-catalog` by the edge fast path in
-// `worker-entrypoint.ts`. It depends on build-time constants alone, so it is serialized once per
-// isolate rather than rebuilt per request.
-//
-// Titles are deliberately untranslated: this is a machine response, and the document is
-// serialized synchronously at module scope, where the async `getTranslator` cannot be awaited.
+// The RFC 9727 API catalog at `/.well-known/api-catalog`. It uses only build-time constants, so
+// it is serialized once per isolate. Titles stay English: this is a machine response.
 
 /** An RFC 9264 link target object: the target URI plus the attributes we publish for it. */
 export interface LinksetTarget {
@@ -44,9 +39,8 @@ export interface LinksetContext {
   "service-meta": readonly LinksetTarget[];
 }
 
-// Both representations of one guide, HTML first. A `.md` twin is the same documentation without a
-// page to parse, which is what an agent reading this catalog wants. Every path here is a fixed
-// docs route the Worker always serves a twin for, so the URL is derived, not looked up.
+// The HTML page and its `.md` copy for agents. Each path is a fixed docs route that always has a
+// `.md` copy.
 function serviceDoc({ pathname, title }: { pathname: string; title: string }): LinksetTarget[] {
   return [
     { href: `${SITE_URL}${pathname}`, title, type: HTML_CONTENT_TYPE },
@@ -58,9 +52,8 @@ function serviceDoc({ pathname, title }: { pathname: string; title: string }): L
   ];
 }
 
-// RFC 9728 §3.1 inserts the well-known segment between the authority and the resource path, so a
-// resource's metadata URL is its own path appended to the prefix — the same URL the API's 401
-// `WWW-Authenticate` challenge points a client at.
+// RFC 9728 §3.1 puts the well-known segment between the host and the resource path. The 401
+// `WWW-Authenticate` challenge points to the same URL.
 function protectedResourceMetadata(resourcePath: string): LinksetTarget {
   return {
     href: `${SITE_URL}${OAUTH_PROTECTED_RESOURCE_PATH}${resourcePath}`,

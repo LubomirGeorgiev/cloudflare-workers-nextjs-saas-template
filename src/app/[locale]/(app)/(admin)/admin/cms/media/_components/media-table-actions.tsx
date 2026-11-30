@@ -43,7 +43,7 @@ export function MediaTableActions({ mediaId, usageCount }: MediaTableActionsProp
       if (data?.cachePurge.workersCache === CMS_PURGE_STATUS.FAILED) {
         toast.warning(EDGE_PURGE_FAILED_TITLE, { description: EDGE_PURGE_FAILED_DESCRIPTION });
       } else {
-        toast.success("Media deleted successfully");
+        toast.success("Media deleted");
       }
       setShowDeleteDialog(false);
       router.refresh();
@@ -90,18 +90,17 @@ export function MediaTableActions({ mediaId, usageCount }: MediaTableActionsProp
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Media File</AlertDialogTitle>
+            <AlertDialogTitle>Delete this media file?</AlertDialogTitle>
             <AlertDialogDescription>
               {usageCount > 0 ? (
                 <>
-                  This media file is currently used in {usageCount}{" "}
-                  {usageCount === 1 ? "entry" : "entries"}. Remove it from all entries before
-                  deleting.
+                  This file is used in {usageCount}{" "}
+                  {usageCount === 1 ? "entry" : "entries"}. Remove it from those entries before you
+                  delete it.
                 </>
               ) : (
                 <>
-                  Are you sure you want to delete this media file? This action cannot be undone
-                  and the file will be permanently removed from storage.
+                  This removes the file from storage. You can&apos;t undo this.
                 </>
               )}
             </AlertDialogDescription>

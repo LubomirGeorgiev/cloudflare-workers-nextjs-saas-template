@@ -4,12 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { ADMIN_TEAMS_PATH, ADMIN_USERS_PATH } from "@/constants";
 
-// Which admin pages a write invalidates, in one place rather than one rule per action file. The
-// team and user surfaces overlap — a membership and a team-scoped API key each render on both, and
-// either page can act on one — so the rule has to be the same whichever door the write came through.
-//
-// These pages are dynamic behind `requireAdmin`, so a full reload is always fresh; what goes stale
-// without this is the acting admin's client router cache.
+// Which admin pages a write invalidates. Memberships and team API keys show on both the team and
+// the user page, so a write to one must refresh both. This clears the admin's client router cache.
 
 export function revalidateAdminUser(userId: string): void {
   revalidatePath(`${ADMIN_USERS_PATH}/${userId}`);

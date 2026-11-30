@@ -14,19 +14,9 @@ const PRINCIPAL_RESOLVE_ATTRIBUTES = {
   outcome: "app.auth.principal.outcome",
 } as const;
 
-// Shared by the two bearer-credential snapshot caches (`apikey:` and `oauthgrant:`): both live in
-// the same KV namespace as sessions and both cache the same user shape, so the KV handle, key
-// building, and rebuild read live here instead of once per credential kind.
-//
-// Each cache gets its own read/write pair, never one generic pair, because a user-wide purge
-// reaches them differently — their bearer paths know different things. An OAuth request carries
-// `userId` in its token props, so its snapshots are invalidated by a per-user generation stamp
-// every write must state. An API-key request carries only the secret, so it cannot build a per-user
-// key without a second round trip; D1 already indexes a user's key hashes, so those snapshots are
-// deleted by enumeration instead and carry no stamp at all.
-//
-// Each purge therefore lives with its credential module (`kv-api-key.ts`, `kv-oauth-grant.ts`), and
-// `kv-principal-purge.ts` is the one entry point that runs both.
+// Shared code for the `apikey:` and `oauthgrant:` snapshot caches. Each kind has its own purge.
+// OAuth snapshots use a per-user generation stamp. An API-key request knows only the secret, so its
+// snapshots are deleted by hash from D1. `kv-principal-purge.ts` runs both purges.
 
 interface PrincipalCache {
   /** Snapshot entry itself, keyed by the credential id (an API key hash, or a grant id). */
@@ -129,7 +119,7 @@ interface GrantSnapshotRead<T> {
 
 // No stamp means no purge is still in force. The stamp outlives every snapshot written before it
 // (see OAUTH_GRANT_GENERATION_TTL_SECONDS), so anything still alive once it expires was built
-// after that purge and is safe to accept — which is what keeps expiry from causing false misses.
+// after that purge and is safe to accept. So expiry does not cause false misses.
 export function isCurrentGeneration(
   { stamped, generation }: { stamped: string | null | undefined; generation: string | null },
 ): boolean {
@@ -148,7 +138,7 @@ export async function readGrantSnapshot<T>({
 }): Promise<GrantSnapshotRead<T>> {
   const kv = await getPrincipalCacheKV();
 
-  // Independent keys, and the whole point of stamping by user: neither read blocks the other.
+  // Independent keys, so neither read blocks the other. This is why the stamp is per user.
   const [stored, generation] = await Promise.all([
     kv.get(getGrantSnapshotKey(grantId)),
     kv.get(getGrantGenerationKey(userId)),

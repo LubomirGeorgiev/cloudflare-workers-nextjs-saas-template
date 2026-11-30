@@ -8,10 +8,8 @@ import { markdownAlternateFor, MARKDOWN_CONTENT_TYPE } from "./markdown-alternat
 const MARKDOWN_NEGOTIATION_STATUS = 303;
 
 /**
- * True when the caller names `text/markdown` as an exact media range with a `q` above 0.
- *
- * A wildcard never counts as naming Markdown: an all-types header is what curl and most HTTP
- * libraries send by default, and those callers want the page.
+ * True when the caller names `text/markdown` as an exact media range with `q` above 0. A wildcard
+ * does not count: curl and most HTTP libraries send one by default, and they want the page.
  */
 function prefersMarkdownRepresentation(accept: string | null): boolean {
   if (!accept) {
@@ -49,7 +47,7 @@ export function markdownNegotiationRedirect({
   return new Response(null, {
     status: MARKDOWN_NEGOTIATION_STATUS,
     headers: {
-      // Relative on purpose: an absolute location resolves against the build-time `SITE_URL` and
+      // Relative, because an absolute location resolves against the build-time `SITE_URL` and
       // would send a preview deployment to production.
       location: alternate.path,
       "cache-control": MARKDOWN_NEGOTIATION_CACHE_CONTROL,

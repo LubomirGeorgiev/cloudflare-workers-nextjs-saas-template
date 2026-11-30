@@ -40,8 +40,8 @@ export async function chargeRateLimit({
   return consumeRateLimit({ ...RATE_LIMITS[rateLimit], userIdentifier });
 }
 
-// Context-free on purpose: the OAuth provider answers a bad credential itself without ever calling
-// the wrapped handler, so `worker-entrypoint.ts` charges this same bucket at the boundary.
+// Needs no Hono context: the OAuth provider rejects a bad credential before the handler runs, so
+// `worker-entrypoint.ts` charges this bucket itself.
 export async function chargeAnonRateLimit({
   clientIp,
 }: {
@@ -54,9 +54,8 @@ export async function chargeAnonRateLimit({
 }
 
 /**
- * The soft-failure contract every edge limiter shares: only a confirmed exhausted bucket may
- * change the response. Rate limiting is defense in depth, so a KV or request-context failure logs
- * and returns null, leaving the caller's original answer intact rather than turning it into a 500.
+ * Only a confirmed empty bucket changes the response. On a KV or context failure, log it and
+ * return null, so the request keeps its original response instead of a 500.
  */
 export function rateLimitProblemOrNull({
   error,
@@ -85,9 +84,8 @@ export async function enforceAnonRateLimit(
   return chargeAnonRateLimit({ clientIp: getClientIpKey(c) });
 }
 
-// Keyed by the credential, not the user: one leaked key cannot exhaust the owner's other keys.
-// Exhaustive over the principal union, so a new credential kind cannot silently fall back to a
-// user-wide bucket that a single compromised credential could drain.
+// Key by credential, not by user, so one leaked key cannot use up the owner's other keys. The
+// switch covers every principal kind, so a new kind fails to compile.
 function getCredentialRateLimitKey(principal: ApiPrincipal): string {
   switch (principal.kind) {
     case "api-key":

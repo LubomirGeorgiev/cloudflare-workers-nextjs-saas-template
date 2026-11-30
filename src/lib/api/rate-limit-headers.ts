@@ -2,9 +2,8 @@ import "server-only";
 
 import type { RateLimitSnapshot } from "@/utils/with-rate-limit";
 
-// draft-polli-ratelimit-headers-02: three non-negative integer fields describing the bucket the
-// request was charged against. `RateLimit-Limit` may carry the quota policy it belongs to, which is
-// what tells a client the window (`w=`) without having to be refused once to discover it.
+// draft-polli-ratelimit-headers-02. `RateLimit-Limit` can carry the quota policy, so a client learns
+// the window (`w=`) before its first 429.
 const LIMIT_HEADER = "ratelimit-limit";
 const REMAINING_HEADER = "ratelimit-remaining";
 const RESET_HEADER = "ratelimit-reset";
@@ -18,8 +17,8 @@ export function rateLimitHeaders(quota: RateLimitSnapshot): Record<string, strin
 }
 
 /**
- * Publish a quota on a response that already exists. A bucket already described on the response
- * wins: a 429 states the bucket that refused it, not whichever one was charged earlier.
+ * Add quota headers to an existing response. Keep headers that are already there, so a 429 shows
+ * the bucket that it hit.
  */
 export function applyRateLimitHeaders({
   headers,

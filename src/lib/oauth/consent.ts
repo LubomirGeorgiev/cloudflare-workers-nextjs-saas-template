@@ -77,7 +77,7 @@ function toAuthorizeRequest(authQuery: string): Request {
 }
 
 // Resolves everything the consent screen and the approve action both need. Called twice per
-// approval on purpose: the action never trusts the browser's copy of the scopes, it re-derives
+// approval: the action does not trust the browser's copy of the scopes, it re-derives
 // them (including the unverified-client clamp) from the re-validated authorization request.
 export async function resolveConsentRequest({
   authQuery,
@@ -109,8 +109,8 @@ export async function resolveConsentRequest({
 
   const askedForAdminScopes = requestedAdminScopes(authRequest.scope);
 
-  // Two catalogs, two clamps, deliberately not merged: the public one is the whole of what a
-  // non-admin can ever approve, and the internal one adds nothing unless both its conditions hold.
+  // Two catalogs and two clamps, kept separate. A non-admin can approve only public scopes. The
+  // internal clamp adds a scope only when both of its conditions hold.
   const grantedScopes: GrantedScope[] = [
     ...clampScopesForClient({ requestedScopes: authRequest.scope, isVerified }),
     ...clampAdminScopesForConsent({
@@ -167,11 +167,9 @@ export function groupDroppedScopes({
   return groups;
 }
 
-// The only write on the consent path: resolving a request stays a pure query, so rendering the
-// screen or denying it never mirrors a client. CIMD has no provider-side client record, so its D1
-// identity is created only once an authenticated user approves. Re-approval refreshes updatedAt,
-// which is the retention proof that a fixed-lifetime grant may still exist. For DCR this doubles as
-// the backstop for a registration whose response-boundary mirror was missed.
+// The only write on the consent path, so rendering or denying the screen never mirrors a client.
+// A CIMD identity is created in D1 only on approval. A new approval refreshes `updatedAt` for
+// retention. For DCR, this also catches a registration that the mirror missed.
 export async function persistApprovedOAuthApp(consent: ConsentRequest): Promise<void> {
   const registrationSource = getDiscoveredOAuthAppRegistrationSource(
     consent.authRequest.clientId,

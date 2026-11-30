@@ -1,16 +1,6 @@
-// A per-isolate memory layer with an expiry, for the hottest `"use cache: remote"` reads.
-//
-// `lazyValue` in `./lazy-value.ts` holds a value for the life of the isolate, so it may only hold
-// inert data. This helper holds a value for a few seconds, which is what makes it safe in front of a
-// KV read: the entry can go stale, and the TTL bounds how long it stays that way.
-//
-// Two rules keep a cross-request memo safe on Workers:
-//
-// - **A settled entry answers with its value, never with the promise that produced it.** A promise
-//   another request's I/O resolves may hang or throw once that request ends, so only the build in
-//   flight is shared, and only with the callers that arrive during it.
-// - **A rejection is never held.** The entry is dropped, so the next caller retries instead of
-//   inheriting one transient failure for the whole TTL.
+// A per-isolate memo with an expiry, for the hottest `"use cache: remote"` reads. The TTL limits
+// staleness. Only an in-flight promise is shared: a promise that another request's I/O resolves can
+// hang after that request ends. A rejection is dropped, so the next caller tries again.
 
 interface MemoEntry<T> {
   expiresAt: number;
@@ -25,10 +15,8 @@ interface MemoForMs<A extends unknown[], T> {
 }
 
 /**
- * Memoizes `build` per key for `ttlMs`, keeping at most `maxEntries` keys.
- *
- * The default key joins the arguments, so every argument must be a primitive. Pass `keyOf` when one
- * is not, and name in it exactly the values the cached read keys on.
+ * Memoizes `build` per key for `ttlMs`, with at most `maxEntries` keys. The default key joins the
+ * arguments, so they must be primitives. Otherwise pass `keyOf` with the values the read keys on.
  */
 export function memoForMs<A extends unknown[], T>({
   build,

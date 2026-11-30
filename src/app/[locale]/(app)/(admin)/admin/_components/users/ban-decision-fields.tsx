@@ -13,12 +13,8 @@ import {
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
 
-// The three controls a ban and an unban both take, in the same order, rendered once.
-// `banDecisionFields` declares the decision in one place; this is its form half, so the two
-// dialogs cannot drift apart in wording either.
-//
-// The labels carry the whole distinction between the two reasons. Two boxes with vague labels
-// would be worse than one box with a warning, so they are part of the design, not decoration.
+// The controls that the ban and unban dialogs share. Keep the two reason labels exact: they are
+// the only thing that tells staff which reason the user sees.
 
 interface BanDecisionFieldsProps<TValues extends FieldValues> {
   control: Control<TValues>
@@ -53,7 +49,7 @@ export function BanDecisionFields<TValues extends FieldValues>({
             <FormControl>
               <Textarea placeholder={internalReasonPlaceholder} rows={2} {...field} />
             </FormControl>
-            <FormDescription>Staff only, never sent to the user.</FormDescription>
+            <FormDescription>Only staff see this.</FormDescription>
             <FormMessage />
           </FormItem>
         )}
@@ -74,7 +70,7 @@ export function BanDecisionFields<TValues extends FieldValues>({
             <div className="space-y-1 leading-none">
               <FormLabel>{sendEmailLabel}</FormLabel>
               <FormDescription>
-                {hasEmail ? sendEmailDescription : "No email address on file, so no notice can be sent."}
+                {hasEmail ? sendEmailDescription : "There's no email address on file to send a notice to."}
               </FormDescription>
             </div>
           </FormItem>

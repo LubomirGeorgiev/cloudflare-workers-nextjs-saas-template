@@ -26,7 +26,7 @@ async function loadPublicNavigationLinks(): Promise<PublicNavigationLinks> {
   "use cache: remote";
   setCacheScope({
     // The union of the two tags the merged reads carry. The site-header invalidation scope drops
-    // the same list, so the read and the purge cannot drift.
+    // the same list, so the purge reaches the read.
     tags: [...SITE_HEADER_CACHE_TAGS],
     ttl: CMS_DATA_CACHE_TTL,
   });

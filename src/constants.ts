@@ -1,4 +1,5 @@
 import type { Route } from "next"
+import { KV_PROPAGATION_SECONDS } from "@/constants/oauth"
 
 export const SITE_NAME = "SaaS Template"
 export const SITE_URL =
@@ -12,10 +13,8 @@ export const GITHUB_REPO_URL = "https://github.com/LubomirGeorgiev/cloudflare-wo
 // whoever owns the prefix, so borrowing another vendor's shape (e.g. `sk_live_`) misroutes reports.
 export const API_KEY_PREFIX_LIVE = "saas_live_";
 export const API_KEY_PREFIX_TEST = "saas_test_";
-// Internal keys carry their own prefix so a leaked one is recognisable at a glance — in a log, a
-// paste, or a secret scanner's report — without anyone having to look its scopes up. It extends the
-// live prefix rather than replacing it: an internal key is a live key, and a scanner rule written
-// for `saas_live_` still catches it.
+// Internal keys have their own prefix, so a leaked one is easy to recognize. It extends the live
+// prefix, so a scanner rule for `saas_live_` still catches it.
 export const API_KEY_PREFIX_ADMIN = `${API_KEY_PREFIX_LIVE}admin_`;
 export const API_KEY_SECRET_BYTES = 32;
 export const API_KEY_NAME_MAX_LENGTH = 100;
@@ -25,17 +24,17 @@ export const MAX_API_KEYS_PER_USER = 20;
 export const MAX_API_KEYS_PER_TEAM = 20;
 
 /**
- * Live OAuth grants one account may hold. Unlike an API key, a grant is not something the user
- * creates deliberately — every consent adds one, and nothing prompted them to clear the old ones —
- * so the cap evicts the oldest rather than refusing the connection the user is standing in front
- * of. The consent screen names what will go before they approve.
+ * Live OAuth grants per account. Every consent adds a grant, so the cap evicts the oldest instead of
+ * refusing the new connection. The consent screen names the app that will be removed.
  */
 export const MAX_OAUTH_GRANTS_PER_USER = 20;
-// Revocation deletes the KV entry, so the worst-case acceptance window is this TTL plus KV's
-// cross-PoP propagation (~60s). Keep it short enough that the UI copy stays honest.
+// Revocation deletes the KV entry, so the worst-case acceptance window is this TTL plus KV
+// propagation. Keep it short enough that the UI copy stays honest.
 export const API_KEY_CACHE_TTL_SECONDS = 300;
 // The one number every revocation notice states, so the settings, dialog, and docs agree.
-export const API_KEY_REVOCATION_MAX_MINUTES = Math.ceil(API_KEY_CACHE_TTL_SECONDS / 60);
+export const API_KEY_REVOCATION_MAX_MINUTES = Math.ceil(
+  (API_KEY_CACHE_TTL_SECONDS + KV_PROPAGATION_SECONDS) / 60,
+);
 // Bump when the cached API-key snapshot shape or its permission semantics change. v2: the stored
 // `teamId` became the key's enforced audience, so v1 snapshots must not be read under the new rules.
 // v3: the snapshot carries `bannedAt`, and a v2 entry cannot report a ban it never stored.
@@ -67,7 +66,7 @@ export const LLMS_DESCRIBED_BY_RELATION = {
 export const MARKDOWN_CONTENT_TYPE = "text/markdown";
 export const MARKDOWN_EXTENSION = ".md";
 // The other two media types the edge compares against or stamps. They share this home so the HTML
-// gate in `worker-entrypoint.ts`, the API catalog, and the OpenAPI document cannot drift apart.
+// gate in `worker-entrypoint.ts`, the API catalog, and the OpenAPI document use the same values.
 export const HTML_CONTENT_TYPE = "text/html";
 export const JSON_CONTENT_TYPE = "application/json";
 // Both representations of a Markdown-capable URL send this `Vary` field, so a cache can key them
@@ -88,17 +87,10 @@ export const MCP_PATH = "/mcp";
 export const MCP_DOCS_PATH = "/docs/mcp";
 
 // ---------------------------------------------------------------------------
-// Internal admin surface. No path here appears in the OpenAPI document, the RFC 9727 catalog,
-// `llms.txt`, the sitemap, or any `WWW-Authenticate` challenge a public route sends. They are
-// documented for staff at `ADMIN_API_DOCS_PATH` and nowhere else.
-//
-// Not secret paths — a guessed path answers 401/403 like any other — but unadvertised ones: the
-// authorization is `assertAdminPrincipal` (an `admin:*` scope AND a live admin role), never the
-// obscurity. All are edge-routed in `worker-entrypoint.ts` onto the same OAuth provider funnel as
-// the public surface, so an admin API key authenticates through exactly one code path.
+// Internal admin surface. These paths are not advertised anywhere public. Authorization comes from
+// `assertAdminPrincipal`, not from the paths being hidden. See docs/api-and-mcp-internals.md.
 // ---------------------------------------------------------------------------
-// Every scope name in either catalog is far shorter; this is the ceiling an unvalidated scope
-// string is bounded by before it reaches the catalog check that actually decides.
+// The limit for an unvalidated scope string before the catalog check. Real scope names are shorter.
 export const API_SCOPE_NAME_MAX_LENGTH = 64;
 export const ADMIN_API_BASE_PATH = "/api/admin/v1";
 export const ADMIN_MCP_PATH = "/mcp/admin";
@@ -136,10 +128,8 @@ export const OAUTH_REGISTER_PATH = "/oauth/register";
 export const OAUTH_ISSUANCE_THROTTLED_METHODS: readonly string[] = ["POST"];
 // RFC 9728. Advertised on every 401 so MCP/OAuth clients can discover the authorization server.
 export const OAUTH_PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource";
-// Template kill-switch for open dynamic client registration (RFC 7591), like I18N_ENABLED.
-// With DCR off, agent clients must use CIMD or a manually created client; consent, tokens, and
-// discovery are unaffected. Registration is harmless on its own — consent is the real gate — but
-// unverified clients are still clamped to DCR_ALLOWED_SCOPES (src/lib/api/scopes.ts).
+// Kill switch for open dynamic client registration (RFC 7591), like I18N_ENABLED. With DCR off,
+// agents use CIMD or a manual client. Unverified clients get only DCR_ALLOWED_SCOPES either way.
 export const OAUTH_OPEN_DCR_ENABLED = true;
 // Server-side OAuth lifecycle tuning (token/registration lifetimes, cron sweep budgets, grant
 // cache) lives in `constants/oauth.ts`; new server knobs belong there, not here. Re-exported
@@ -243,10 +233,8 @@ export const CMS_ICON_SEARCH_CACHE_TTL_SECONDS = 3 * 24 * 60 * 60;
 // `CMS_ICON_KEY_MAX_LENGTH` has to stay under the ~16 KB URL limit common proxies apply.
 export const CMS_ICON_NAMES_PER_SET_REQUEST = 64;
 
-// An admin-uploaded SVG, parsed into the same pinned body an Iconify icon stores, so the public
-// render path cannot tell the two apart. This bounds the whole `<svg>` document the admin sends,
-// before the wrapper is stripped and the file is minified: larger than `CMS_ICON_BODY_MAX_LENGTH`
-// because the parser has to hold the file as exported to find out what it draws.
+// An admin-uploaded SVG, parsed into the same body shape as an Iconify icon. This limits the full
+// document before minification, so it is larger than `CMS_ICON_BODY_MAX_LENGTH`.
 export const CMS_ICON_UPLOAD_MAX_LENGTH = 64 * 1024;
 // The readable half of a `custom:{slug}-{hash}` key, before the fingerprint is appended.
 export const CMS_CUSTOM_ICON_SLUG_MAX_LENGTH = 48;

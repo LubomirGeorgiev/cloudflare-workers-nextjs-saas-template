@@ -13,12 +13,9 @@ import {
   type ParsedEmailPattern,
 } from "@/utils/email-pattern";
 
-// Shared blocklist administration, the counterpart of `./users.ts`: the admin panel actions and
-// the internal REST/MCP surface run one code path.
-//
-// Deliberately *not* self-authenticating, for the same reason `listAdminUsers` is not: the panel
-// authorizes with a cookie session (`requireAdmin`) and the internal API with a bearer credential
-// (`assertAdminPrincipal`). Never mount one of these on a route without a guard ahead of it.
+// Blocklist administration for the admin panel and the internal API. These functions do not
+// authorize: the panel uses `requireAdmin` and the internal API uses `assertAdminPrincipal`.
+// Always put a guard in front of them.
 
 export interface AdminBlockedEmail {
   id: string;
@@ -95,7 +92,7 @@ function requireParsedPattern(pattern: string): ParsedEmailPattern {
   if (!parsed) {
     throw new ActionError(
       "INPUT_PARSE_ERROR",
-      "Not a blocklist pattern: expected an address, `*@example.com`, or `*@*.example.com`.",
+      "Not a valid blocklist pattern. Use an address, `*@example.com`, or `*@*.example.com`.",
     );
   }
 

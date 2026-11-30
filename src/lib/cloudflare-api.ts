@@ -394,13 +394,9 @@ export async function purgeZoneCacheEverything({
 }
 
 /**
- * Purge by `Cache-Tag`, which reaches every data center — unlike a `caches.default` delete, which
- * reaches only the colo that ran it.
- *
- * Tags, not URLs. Cloudflare cannot purge a URL that uses a custom cache key set by a Worker, and
- * the stored HTML key is exactly that; tags are the documented way to reach a Cache API entry
- * selectively. Chunked at `ZONE_PURGE_TAGS_PER_REQUEST`. Throws a `CloudflareApiError` when the API
- * answers `success: false`.
+ * Purge by `Cache-Tag` in every data center. Cloudflare cannot purge a URL with a custom cache key
+ * set by a Worker, so use tags. Chunked at `ZONE_PURGE_TAGS_PER_REQUEST`. Throws
+ * `CloudflareApiError` when the API answers `success: false`.
  */
 export async function purgeZoneCacheTags({
   apiToken,

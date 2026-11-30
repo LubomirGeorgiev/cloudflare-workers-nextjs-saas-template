@@ -279,7 +279,7 @@ export function CmsNavigationManagerImpl({
         if (data.aiTranslated) {
           toast.success("Titles translated with AI");
         } else {
-          toast.warning("AI translation unavailable — filled with the source title. Edit manually.");
+          toast.warning("AI translation isn't available. Edit the copied source titles by hand.");
         }
       },
     }

@@ -11,7 +11,7 @@ switch. It is `false` in the template. When it is `false`, checkout and billing 
 | Rules: window, eligibility, refund, metadata | `src/lib/billing/eu-withdrawal-selectors.ts` |
 | Fork decisions: who is a consumer, extra charges | `src/lib/billing/eu-withdrawal-seams.ts` |
 | Checkout consent to an immediate start | `src/lib/billing/checkout-consent.ts` |
-| Order confirmation email (sent durably: a D1 job row first, so a queue outage cannot lose it) | `src/lib/billing/order-confirmation.ts` |
+| Order confirmation email (a D1 job row first, so a queue outage cannot lose it) | `src/lib/billing/order-confirmation.ts` |
 | Offer, withdrawal, resume job, and receipt | `src/lib/billing/eu-withdrawal.ts` |
 | Cancel, void, and credit notes (steps 4 to 6 and 8) | `src/lib/billing/eu-withdrawal-refunds.ts` |
 | Recovery scan and failed refunds | `src/lib/billing/eu-withdrawal-recovery.ts` |
@@ -19,15 +19,15 @@ switch. It is `false` in the template. When it is `false`, checkout and billing 
 | Daily recovery scan (paced cron task) | `src/lib/scheduler/worker.ts` |
 | `refund.failed` webhook | `src/utils/stripe-webhook-handler.ts` |
 | Shared Stripe reads: the subscription, the consumer check, the contract start | `src/lib/billing/eu-withdrawal-reads.ts` |
-
-Each module types only the Stripe calls that it makes, so a test fake holds only those calls.
 | Button and confirm dialog | `billing/_components/withdrawal-card.tsx` |
 | Server action | `billing/withdrawal.actions.ts` |
+
+Each module types only the Stripe calls that it makes, so a test fake holds only those calls.
 
 The billing page and the action call the same eligibility selector, so the button shows only when
 the action accepts the withdrawal. The dialog sends back the subscription ID that it showed. When
 the team has another subscription now, the action refuses with `CONFLICT` and
-`errorWithdrawalStale`, and the card reloads the page. An old dialog in a second tab thus cannot
+`errorWithdrawalStale`, and the card reloads the page. So an old dialog in a second tab cannot
 withdraw from a contract that the owner made after it.
 
 ## The seams
@@ -47,8 +47,8 @@ A fork edits `src/lib/billing/eu-withdrawal-seams.ts` and no other file of the f
     `billing_details.address.country`, then the card's issuing `card.country`. The payment method
     is the subscription's `default_payment_method`, else the customer's
     `invoice_settings.default_payment_method`.
-  - **No known country counts as the EU.** A missed EU consumer is a legal risk; an extra refund is
-    only a cost.
+  - **A customer with no known country counts as EU.** A missed EU consumer is a legal risk. An
+    extra refund is only a cost.
 
   **These signals are weak.** The Stripe Customer Portal lets a customer remove a tax ID or change
   the address, so a business can make itself a consumer before it withdraws. A fork that sells to
@@ -129,17 +129,18 @@ Stripe metadata is the record. There is no D1 table. The keys are in `src/consta
    who withdrew, then write `eu_receipt_sent_at`. The receipt states the refund that step 5 read,
    so it names the amount that step 8 refunds. When a step before it fails, the receipt still goes
    out, with the refund from step 2 (the action) or a new read (the resume job). A failure between
-   the send and the write sends a second receipt later. That is acceptable; no receipt is not.
+   the send and the write sends a second receipt later. A second receipt is acceptable. A missing
+   receipt is not.
 8. Refund each counted invoice with one credit note (`refund_amount`). With consent, the used
    days count from the contract start, never from an earlier line period start, so the consumer
    does not pay for the hours before the order. A proration credit line (an interval change in
    the window) counts with its negative amount, so the days after the change count once. Only
-   our own earlier credit notes (with `eu_withdrawal_subscription_id`) lower the refund. A goodwill
+   the flow's own earlier credit notes (with `eu_withdrawal_subscription_id`) lower the refund. A goodwill
    credit note from staff does not.
 9. When every refund is issued and the receipt is sent, write `eu_withdrawal_completed_at`.
 
 Stripe cannot credit more than what is left on the invoice. Every earlier post-payment credit note
-and every direct refund of the charge lower that sum (`selectInvoiceCreditable`). When our refund is
+and every direct refund of the charge lower that sum (`selectInvoiceCreditable`). When the withdrawal refund is
 larger, the credit note refunds what is left, and staff pay the rest by another path. A credit note
 that Stripe refuses on one invoice does not stop the refunds of the other invoices.
 

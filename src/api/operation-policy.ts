@@ -4,12 +4,8 @@ import type { MiddlewareHandler } from "hono";
 
 import type { ApiEnv } from "@/api/types";
 
-// The marker carrier both operation declarations share. A guard stamps its own policy onto itself,
-// and the route-table audits read it back off the mounted handler, so a route that skips the
-// declaration is visible structurally rather than only at request time.
-//
-// Each surface creates its own marker: an internal policy must never be readable as a public one,
-// and one string per surface is what keeps the two route tables separable.
+// Each guard stores its policy on itself, and the route-table audits read it from the handler. So
+// a route without a declaration fails a test. The public and admin APIs use separate markers.
 
 interface PolicyMarker<Policy> {
   carry: (args: { guard: MiddlewareHandler<ApiEnv>; policy: Policy }) => MiddlewareHandler<ApiEnv>;

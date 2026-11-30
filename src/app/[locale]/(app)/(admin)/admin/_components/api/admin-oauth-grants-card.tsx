@@ -11,9 +11,8 @@ import { ClientVerificationBadge } from "@/components/credentials/client-verific
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-// Agent clients that hold an internal scope through OAuth, as opposed to an API key. A separate
-// card because they are a separate store — a key is a row in `api_key`, a grant is provider state
-// in KV — and because revoking one is a different operation with a different blast radius.
+// Agent apps that hold an internal scope through OAuth. Grants live in KV, not in `api_key`, so
+// they have their own card and revoke action.
 
 interface AdminOAuthGrantRow {
   grantId: string;
@@ -51,17 +50,16 @@ export function AdminOAuthGrantsCard({
       <CardHeader>
         <CardTitle>Agent apps with internal access</CardTitle>
         <CardDescription>
-          Apps you signed in through the consent screen that hold an <code>admin:*</code> scope.
-          They also appear under Settings &rarr; API &amp; MCP with your ordinary connections; this
-          card is the one that shows only the administrative ones. To see another user&apos;s, open
-          them from the Users page.
+          Apps you approved on the consent screen with an <code>admin:*</code> scope. They also
+          appear under Settings &rarr; API &amp; MCP. To see another user&apos;s apps, open the user
+          from the Users page.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {grants.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No agent app holds an internal scope. Signing one in through the consent screen puts it
-            here.
+            No agent apps with an internal scope yet. Apps show up here after you approve them on
+            the consent screen.
           </p>
         ) : (
           <CredentialLedger className="rounded-none border-0 bg-transparent">
@@ -114,7 +112,7 @@ function InternalGrantRow({
           triggerLabel="Revoke"
           pendingLabel="Revoking…"
           title="Revoke this app's access?"
-          description="Its tokens stop working immediately and it will have to sign in again. This cannot be undone."
+          description="Its tokens stop working, and it has to sign in again."
           confirmLabel="Revoke"
           onConfirm={onRevoke}
         />

@@ -24,191 +24,44 @@ Vinext is not a fork of Next.js and is not affiliated with Vercel. It is still e
 >
 > Turn every visitor question into a faster answer and a sharper product signal.
 
-# Supported Features:
+# Features
 
-- 🔐 Authentication with Lucia Auth
-  - 📧 Email/Password Sign In
-  - 📝 Email/Password Sign Up
-  - 🔑 WebAuthn/Passkey Authentication
-  - 🌐 Google OAuth/SSO Integration
-  - 🔄 Forgot Password Flow
-  - 🔒 Change Password
-  - ✉️ Email Verification
-  - 🗝️ Session Management with Cloudflare KV
-  - 🤖 Turnstile Captcha Integration
-  - ⚡ Rate Limiting for Auth Endpoints
-  - 🛡️ Protected Routes and Layouts
-  - 📋 Session Listing and Management
-- 💾 Database with Drizzle and Cloudflare D1
-  - 🏗️ Type-safe Database Operations
-  - 🔄 Automatic Migration Generation
-  - 💻 SQLite for Local Development
-  - ⚡ Efficient Data Fetching
-  - 🔍 Type-safe Queries
-- 📨 Email Service with Cloudflare Email Service
-  - 🎨 Beautiful Email Templates
-  - 👀 Email Preview Mode
-  - 🔧 Local Email Development Server
-  - 📬 Transactional Emails
-  - ✉️ Email Verification Flow
-  - 📱 Responsive Email Templates
-- 🚀 Deployment with Github Actions
-  - ⚙️ Automatic Deployments
-  - 🔐 Environment Variables Management
-  - 📦 Database Migrations
-  - 🔄 Comprehensive CI/CD Pipeline
-  - 🧹 Cache Purging
-  - ✅ Type Checking
-  - 🧪 Integration Tests
-  - 🧪 End-to-end Tests
-  - 📏 Deploy Size Tracking
-- 🎨 Modern UI
-  - 🎨 Tailwind CSS
-  - 🧩 Shadcn UI Components
-  - 🌓 Dark/Light Mode
-  - 📱 Responsive Design
-  - ⚡ Loading States and Animations
-  - 🔔 Toast Notifications
-  - ⚙️ Settings Dashboard
-  - 🏠 Landing Page
-  - ✨ Beautiful Email Templates
-  - 👤 Profile Settings Page
-  - 🎯 Form Validation States
-- 💳 Team Subscription Billing
-  - 🧩 Per-team plans (Free / Pro / Enterprise) defined in code
-  - 💳 Embedded Stripe Elements (Payment Element) for checkout — no redirect to hosted pages
-  - 🔔 Webhook-driven subscription lifecycle (Stripe is the source of truth)
-  - 🔁 In-app plan changes and cancellation
-  - 🧾 Stripe Customer Portal for payment methods, invoices, and billing details
-  - 🔒 Plan-based entitlements and feature gating (e.g. seat limits)
-  - 🛠️ One-command Stripe setup (`pnpm stripe:setup`)
-- 🤖 AI-agent platform (public API, OAuth, MCP)
-  - 🌐 Versioned public REST API built with Hono, reusing the app's own service layer
-  - 📘 OpenAPI 3.1 document generated from the same Valibot schemas the server validates with
-  - 📖 Server-rendered API reference with client-side search — no spec-viewer bundle — plus authentication and error-code guides
-  - 🔑 API keys for users and teams, with scopes, optional expiry, and one-time secret display
-  - 🪪 OAuth 2.1 authorization server (PKCE, dynamic client registration, consent screen)
-  - 🔌 Remote MCP server whose tools are derived from the OpenAPI document — no hand-written tool list
-  - 🧭 Connect guides for Claude Code, claude.ai, ChatGPT, Cursor, VS Code, Codex, Antigravity, and Grok CLI
-  - 🧹 Self-service revocation from Settings → API & MCP, plus an admin view of registered OAuth apps
-- 👑 Admin Dashboard
-  - 👥 User Management
-  - 🪪 OAuth app registry with verification and revocation
-- 📝 Content Management System
-  - 🗂️ Config-driven collections for blog and docs content
-  - ✍️ Rich TipTap editor with markdown paste, markdown copy, tables, code highlighting, and alert blocks
-  - 🧭 Docs navigation builder with managed public URLs
-  - 🖼️ Media library with R2-backed image uploads, alt text editing, and featured images
-  - 🏷️ Tags and categories with entry usage tracking
-  - 🕒 Draft, published, archived, and scheduled entry workflows
-  - 🧾 Version history for CMS entries
-  - ⚡ KV-backed CMS entry caching and cache maintenance actions
-  - 🔍 Full-text docs search
-  - 🤖 AI-assisted SEO description generation
-  - 🧱 Blog, docs, sitemap.xml, and JSON-LD schema rendering
-  - 📄 Markdown views for public pages through the `.md` URL suffix, or `Accept: text/markdown` on the page URL
-  - 🤖 `llms.txt` index for the API specification, MCP endpoint, and docs tree
-- ✨ Validations with Valibot and React Hook Form
-  - 🛡️ Type-safe Form Validations
-  - 🔒 Server-side Validations
-  - 🔍 Client-side Validations
-  - 🧹 Input Sanitization
-  - ⚡ Real-time Validation
-  - 🔄 Form State Management
-- 👨‍💻 Developer Experience
-  - 🧪 Local Development Setup
-  - 📘 TypeScript Support
-  - 🔍 Oxlint Configuration
-  - 🧪 Co-located Vitest Unit Tests
-  - 🧪 Cloudflare Workers Vitest Integration Tests
-  - 🧪 Vitest and Playwright E2E Tests
-  - ⚡ Vinext and Vite Build Pipeline
-  - 🔐 Type-safe Environment Variables
-  - 🏗️ Cloudflare Types Generation
-  - 🤖 AI-powered Development with AI Agents
-  - 📚 Comprehensive Documentation
-  - 📐 Project Structure Best Practices
-- ⚡ Edge Computing
-  - 🌍 Global Deployment with Cloudflare Workers
-  - 🚀 Zero Cold Starts
-  - 💨 Edge Caching
-  - ⚛️ React Server Components
-  - 🖥️ Server-side Rendering
-  - 💾 Edge Database with D1
-  - 🗄️ Session Storage with KV
-  - 🖼️ Cloudflare Images-powered Image Optimization
-  - ⚡ API Rate Limiting
-- 🏢 Multi-tenancy Support
-  - 👥 Organization Management
-  - 👤 User Roles and Permissions
-  - 🔍 Tenant Isolation
-  - 🔄 Resource Sharing Controls
-  - 📊 Per-tenant Analytics
-  - 🔐 Tenant-specific Configurations
-  - 💼 Team Collaboration Features
-- 🌐 Internationalization (i18n) on `use-intl` and an in-repo routing layer
-  - 🔗 Localized URLs: the default locale is served bare, every other locale is prefixed
-  - 🍪 Locale from the URL prefix, then the cookie, then `Accept-Language`
-  - 🔀 Locale switcher in the footer
-  - 🗂️ JSON message catalogs (English and Spanish included)
-  - 🔒 Type-safe message keys
+- **Authentication.** Session auth modeled on Lucia (no Lucia package), with sessions in Cloudflare KV.
+  - Email and password sign-up and sign-in, email verification, forgot and change password.
+  - Passkeys (WebAuthn) and Google sign-in.
+  - Turnstile captcha and KV rate limits on the auth endpoints.
+  - A session list where users sign out other devices.
+- **Teams (multi-tenancy).** Teams, invitations, roles, and permissions.
+- **Billing.** One Stripe subscription per team (Free / Pro / Enterprise), with plans defined in code.
+  - Embedded Stripe Payment Element, in-app plan changes and cancellation, and the Stripe Customer Portal.
+  - Webhooks drive the subscription state. Plan limits (for example seats) gate features.
+  - Optional yearly prices and staff limit overrides. `pnpm stripe:setup` creates the Stripe resources.
+- **Public API, OAuth, and MCP.**
+  - A versioned REST API at `/api/v1` (Hono) that calls the same service layer as the app.
+  - An OpenAPI 3.1 document from the Valibot schemas, and a server-rendered reference at `/docs/api`.
+  - API keys for users and teams, with scopes and optional expiry.
+  - An OAuth 2.1 authorization server and a remote MCP server whose tools come from the OpenAPI document.
+- **Admin dashboard.** Users, teams, account bans, the registration blocklist, OAuth apps, scheduled jobs, and cache tools.
+- **CMS.** Blog and docs collections with a TipTap editor, a docs navigation builder, an R2 media library, tags, drafts and scheduled posts, version history, and full-text docs search.
+  - Sitemap, JSON-LD, generated OpenGraph images, `llms.txt`, and Markdown views of public pages (`.md` suffix or `Accept: text/markdown`).
+- **Email.** Transactional emails through Cloudflare Email Service, with a local preview (`pnpm email:preview`).
+- **Internationalization.** Localized URLs and JSON message catalogs (English and Spanish). See [docs/i18n-and-locale-routing.md](docs/i18n-and-locale-routing.md).
+- **Forms.** Valibot schemas shared by React Hook Form on the client and server actions on the server.
+- **UI.** Tailwind CSS, Shadcn UI and Base UI, light and dark mode.
+- **Data.** Drizzle ORM on Cloudflare D1, with generated migrations and a local SQLite database.
+- **Tests and CI.** Vitest unit tests, Workers integration tests, and Playwright E2E tests. GitHub Actions run the checks, apply migrations, deploy, and track the deploy size.
 
 ## Internationalization (i18n)
 
-The template owns its i18n layer. [use-intl](https://www.npmjs.com/package/use-intl)
-supplies the ICU translator and the React hooks; everything around it — the locale
-routing, the middleware, and the server API — lives in `src/i18n/`.
+[use-intl](https://www.npmjs.com/package/use-intl) supplies the translator and the React hooks. The locale routing and the server API live in `src/i18n/`. For the rules, see [docs/i18n-and-locale-routing.md](docs/i18n-and-locale-routing.md).
 
-Every page lives under `src/app/[locale]/`, so the URL carries the locale. Prefixing
-is "as needed": the default locale is served at the bare path (`/blog`) and every
-other locale is prefixed (`/es/blog`). `src/proxy.ts` resolves the locale once per
-request — URL prefix, then the `selected_locale` cookie, then `Accept-Language`, then
-the default — and rewrites or redirects from that one answer. It only reads the cookie:
-only an explicit choice writes it, and `src/i18n/locale-cookie.ts` names the writers.
+To add a locale (for example French):
 
-Module map:
-
-| Module | What it owns |
-| --- | --- |
-| `config.ts` | Locale list, default locale, served set, cookie name, switcher labels |
-| `resolve-locale.ts` | The one answer to "what locale is this request" |
-| `middleware.ts` | The pure locale route (`decideLocaleRoute`); `src/proxy.ts` is its adapter |
-| `localized-pathname.ts` | The one answer to "which URL serves this path in this locale" |
-| `navigation.ts` | `Link`, `usePathname`, `useRouter`, `getPathname`, `redirect`, `permanentRedirect` |
-| `server.ts` | `getLocale` and `getTranslations` for the current App Router request |
-| `client.ts` / `provider.tsx` | `useTranslations`/`useLocale`/`useFormatter`, and the provider above them |
-| `translator.ts` | `getTranslator`, the locale-explicit translator that needs no request scope |
-| `locale.ts` / `locale-actions.ts` | The user's own locale, and the action that stores it |
-| `locale-cookie.client.ts` | `enterLocale`: writes the locale cookie, then loads the page under the new locale |
-| `post-auth-target.ts` | Where a sign-in lands, and which locale cookie it writes |
-| `new-account-locale.ts` | The locale a new account stores: the locale of the sign-up page |
-| `messages/<locale>.json` | One message catalog per locale |
-
-Which import to reach for:
-
-- Client components: `useTranslations` from `@/i18n/client`.
-- Server components, metadata, and server actions: `getTranslations` from `@/i18n/server`.
-- Shared `src/lib/**` and `src/utils/**`, the API, and MCP: `getTranslator` from
-  `@/i18n/translator`. Those run outside the App Router, where `headers()` throws.
-- Links and redirects: `@/i18n/navigation`, never `next/navigation`.
-
-To add a locale (e.g. French):
-
-1. Add `"fr"` to `LOCALES` and a `fr` entry to `LOCALE_LABELS` and `LOCALE_OG_MAP` in
-   `src/i18n/config.ts`.
+1. Add `"fr"` to `LOCALES` and a `fr` entry to `LOCALE_LABELS` and `LOCALE_OG_MAP` in `src/i18n/config.ts`.
 2. Add an `fr` loader to `CATALOG_LOADERS` in `src/i18n/message-catalogs.ts`.
-3. Create `src/i18n/messages/fr.json` with every key in `en.json`; nothing merges the
-   default catalog in at runtime.
+3. Create `src/i18n/messages/fr.json` with every key in `en.json`. The app does not fill missing keys from the default catalog.
 
-`messages/en.json` is the source of truth for type-safe keys, through the augmentation
-in `src/i18n/use-intl.d.ts`.
-
-## Planned features (TODO):
-
-- [ ] Update Meta SEO tags 🔍
-- [ ] Dynamic OpenGraph images 📸
-- [ ] Notifications 🔔
-- [ ] Webhooks 🔗
+`messages/en.json` defines the type-safe keys, through `src/i18n/use-intl.d.ts`.
 
 # Running it locally
 
@@ -223,7 +76,7 @@ in `src/i18n/use-intl.d.ts`.
 
 ## Billing setup (team subscriptions)
 
-Billing is per-team: each team owns a single Stripe subscription to a plan (Free / Pro / Enterprise). Plans are defined in code in [`src/constants/plans.json`](src/constants/plans.json) and consumed by both the app and the setup script, so Stripe and code never drift. Payment collection uses embedded Stripe Elements (the Payment Element), and plan changes/cancellation are handled by in-app server actions. The hosted [Stripe Customer Portal](https://docs.stripe.com/customer-management) complements this for self-service payment method updates, invoice history, and billing details — the billing page shows a "Manage billing" button once the team has a Stripe customer.
+Billing is per-team: each team owns a single Stripe subscription to a plan (Free / Pro / Enterprise). Plans are defined in [`src/constants/plans.json`](src/constants/plans.json). The app and the setup script both read this file. Payment collection uses embedded Stripe Elements (the Payment Element), and plan changes/cancellation are handled by in-app server actions. The hosted [Stripe Customer Portal](https://docs.stripe.com/customer-management) handles payment methods, invoice history, and billing details. The billing page shows a "Manage billing" button after the team has a Stripe customer.
 
 The subscription lifecycle is **webhook-driven**: Stripe is the source of truth and the DB is a cache updated from webhook events. The app never mutates subscription state from the client's `confirmPayment` result alone.
 
@@ -240,7 +93,7 @@ Happy path:
    ```
 4. Production: `pnpm stripe:setup --with-webhook https://<domain>/api/stripe/webhook`, then set the secrets via `wrangler secret put STRIPE_SECRET_KEY` and `wrangler secret put STRIPE_WEBHOOK_SECRET`.
 5. Manual Dashboard alternative: create the Products + recurring Prices yourself, add a webhook endpoint for the subscription/invoice events to `/api/stripe/webhook`, and copy the price IDs + signing secret into your env.
-6. Customer Portal: `pnpm stripe:setup` also provisions a portal configuration (written to `.env` as `STRIPE_PORTAL_CONFIG_ID`) that enables payment method updates, invoice history, and billing-details editing — including business name, address, and VAT/tax IDs, which Stripe prints on invoices automatically. Plan changes and cancellation are deliberately disabled in the portal because they're handled by in-app server actions; keeping a single code path avoids conflicting subscription state. If `STRIPE_PORTAL_CONFIG_ID` is unset, sessions fall back to the account's default portal configuration ([Settings → Billing → Customer portal](https://dashboard.stripe.com/settings/billing/portal)).
+6. Customer Portal: `pnpm stripe:setup` also provisions a portal configuration (written to `.env` as `STRIPE_PORTAL_CONFIG_ID`) that enables payment method updates, invoice history, and billing-details editing — including business name, address, and VAT/tax IDs, which Stripe prints on invoices automatically. The portal configuration turns off plan changes and cancellation, because in-app server actions handle them. Two paths could leave conflicting subscription state. If `STRIPE_PORTAL_CONFIG_ID` is unset, sessions fall back to the account's default portal configuration ([Settings → Billing → Customer portal](https://dashboard.stripe.com/settings/billing/portal)).
 
 The billing page lives at `/dashboard/teams/[teamSlug]/billing` (the generic `/dashboard/billing` nav item redirects there for the selected team).
 
@@ -250,21 +103,21 @@ The billing page lives at `/dashboard/teams/[teamSlug]/billing` (the generic `/d
 
 **Payment emails:** when a subscription becomes `past_due` or `unpaid`, every team owner gets one email (`Emails.PaymentPastDue`, `Emails.PaymentUnpaid`). The unpaid copy says the team and its data stay. If your fork deletes data when a team moves to Free, change that copy in every locale catalog.
 
-**Staff limit overrides:** staff can replace any plan limit for one team, for a custom deal. They set it on the "Plan limit overrides" card of the admin team page, or with `adminGetTeamLimits` and `adminSetTeamLimitOverrides` on `/api/admin/v1`. The overrides live as JSON in `team.limitOverrides` (`{"hideFromCustomer":true,"limits":{"seats":25}}`), and `getTeamEntitlements` applies them last: plan, then add-ons, then the override, which replaces the value instead of adding to it. A paid plan with no paid access (for example a failed payment) keeps only the overrides below the Free values. Two writes remove every other override (`selectLimitOverridesReset`): the write that moves the team to Free when the subscription ends, and the slot release when Stripe no longer knows the subscription. Each write matches the `limitOverrides` value it read, so a staff save that lands first is not lost. `hideFromCustomer` hides the "Custom limits" card on the billing page; the limits apply either way. Each limit key needs a bound in `TEAM_LIMIT_OVERRIDE_BOUNDS` ([`src/constants/limit-overrides.ts`](src/constants/limit-overrides.ts)), so a fork that adds a key fails typecheck until it sets one.
+**Staff limit overrides:** staff can replace a plan limit for one team, on the admin team page or through `/api/admin/v1`. For the rules, see `getTeamEntitlements` in [`src/utils/entitlements.ts`](src/utils/entitlements.ts) and the bounds in [`src/constants/limit-overrides.ts`](src/constants/limit-overrides.ts).
 
 ## AI-agent platform (public API, OAuth, MCP)
 
-The template ships a public machine surface next to the web app: a versioned REST API, an OpenAPI document, an OAuth 2.1 authorization server, and a remote MCP server. They are one pipeline rather than four features — an endpoint is described once and shows up in the reference, in `openapi.json`, and as an agent tool.
+The template ships a public machine surface next to the web app: a versioned REST API, an OpenAPI document, an OAuth 2.1 authorization server, and a remote MCP server. You describe an endpoint once. It then appears in the reference, in `openapi.json`, and as an agent tool.
 
-**Public REST API.** A [Hono](https://hono.dev/) app mounted at `/api/v1` ([`src/api/`](src/api)). Handlers call the same `src/lib/**` service functions the app's server actions use, so business rules exist in exactly one place. Requests are authenticated by a bearer credential, rate limited per credential by the app's shared KV limiter (`RATE_LIMITS.API_AUTHED` / `RATE_LIMITS.API_ANON` in [`src/utils/with-rate-limit.ts`](src/utils/with-rate-limit.ts)), and failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents whose `code` member is a stable, untranslated identifier.
+**Public REST API.** A [Hono](https://hono.dev/) app mounted at `/api/v1` ([`src/api/`](src/api)). Handlers call the same `src/lib/**` service functions as the app's server actions. Requests are authenticated by a bearer credential, rate limited per credential by the app's shared KV limiter (`RATE_LIMITS.API_AUTHED` / `RATE_LIMITS.API_ANON` in [`src/utils/with-rate-limit.ts`](src/utils/with-rate-limit.ts)), and failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents whose `code` member is a stable, untranslated identifier.
 
-**OpenAPI + docs.** `GET /api/v1/openapi.json` is generated from the Valibot request/response schemas in [`src/schemas/api/`](src/schemas/api) and the `describeRoute` metadata on each route. The reference at `/docs/api` is our own: every operation, field, example, and `curl` snippet is rendered on the server from that document, and the only client JavaScript is an instant filter over the already-rendered endpoints. `/docs/authentication`, `/docs/api/errors`, and `/docs/mcp` cover credentials, error codes, and agent setup. Add `.md` to a public page URL to get Markdown, or send `Accept: text/markdown` to the page URL and the Worker redirects there. `/llms.txt` points agents at the spec, MCP endpoint, and docs tree. How a fork extends the API and MCP surface is repo documentation, not a public page: [`docs/extending-api-and-mcp.md`](docs/extending-api-and-mcp.md).
+**OpenAPI + docs.** `GET /api/v1/openapi.json` is generated from the Valibot request/response schemas in [`src/schemas/api/`](src/schemas/api) and the `describeRoute` metadata on each route. The server renders the reference at `/docs/api` from that document. Its only client JavaScript is a filter over the endpoints. `/docs/authentication`, `/docs/api/errors`, and `/docs/mcp` cover credentials, error codes, and agent setup. Add `.md` to a public page URL to get Markdown, or send `Accept: text/markdown` to the page URL and the Worker redirects there. `/llms.txt` points agents at the spec, MCP endpoint, and docs tree. To extend the API and MCP in a fork, see [`docs/extending-api-and-mcp.md`](docs/extending-api-and-mcp.md).
 
 **API keys.** Users create keys under **Settings → API & MCP**, teams under team settings (gated by the `MANAGE_API_KEYS` team permission). A key carries scopes and an optional expiry, its secret is displayed once, and only a hash plus the last characters are stored. Keys are cached in KV for a few minutes with the same version/TTL discipline as sessions, so revocation is immediate locally and propagates in about a minute. The prefixes live at the top of [`src/constants.ts`](src/constants.ts) — **rebrand them when forking**, because secret scanners attribute a leaked key to whoever owns the prefix.
 
 **OAuth 2.1 provider.** [`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider) wraps the Worker in `worker-entrypoint.ts`. It serves the discovery documents, the token endpoint, Client ID Metadata Document identity, and (when `OAUTH_OPEN_DCR_ENABLED` is on) dynamic client registration; the consent screen at `/oauth/authorize` is our own page. Stable CIMD or operator-issued client identities are preferred for trusted integrations. DCR remains the compatibility fallback: every generated client ID is kept distinct, shown as unverified, and clamped to `DCR_ALLOWED_SCOPES` until an admin verifies that exact registration at `/admin/oauth-apps`. Users see and revoke every connected app under **Settings → API & MCP**, alongside the agent-connection guide and their API keys.
 
-**MCP server.** `/mcp` speaks Streamable HTTP and accepts both credential types. Tools are derived from the OpenAPI document at request time ([`src/mcp/derive-tools.ts`](src/mcp/derive-tools.ts)) and filtered by the caller's scopes, so `tools/list` never advertises something the credential could not call. Tool calls dispatch in-process into the Hono app — no self-fetch.
+**MCP server.** `/mcp` speaks Streamable HTTP and accepts both credential types. Tools are derived from the OpenAPI document at request time ([`src/mcp/derive-tools.ts`](src/mcp/derive-tools.ts)) and filtered by the caller's scopes. `tools/list` shows only the tools the credential can call. Tool calls run in-process in the Hono app, with no self-fetch.
 
 **Connecting an agent.** Hosted assistants (claude.ai, ChatGPT) connect over OAuth: paste the MCP URL and approve the consent screen. CLI and editor clients (Claude Code, Codex, Cursor, VS Code, Antigravity, Grok CLI) can do that too, or send an API key as an `Authorization: Bearer` header. Ready-made snippets for each client are rendered from [`src/constants/agent-clients.ts`](src/constants/agent-clients.ts) on the API-keys settings page and at `/docs/mcp`.
 

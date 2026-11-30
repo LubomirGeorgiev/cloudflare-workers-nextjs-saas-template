@@ -13,11 +13,8 @@ import { revalidateAdminUser } from "./admin-revalidate"
 // surface ban through one code path. Authorization stays here, at the door.
 
 /**
- * The ban form's convenience checkbox. It creates an ordinary blocklist entry — the two features
- * stay separate, and a blocklist entry never bans anybody.
- *
- * Post-commit, with its own `.catch`: the ban is already durable, and a duplicate pattern (the
- * address was blocked before) must not make the ban itself report as failed.
+ * The ban form's "also block" checkbox. Runs after the ban commits, with its own `.catch`, so a
+ * duplicate pattern can't make the ban report as failed.
  */
 async function blockBannedEmail({
   email,

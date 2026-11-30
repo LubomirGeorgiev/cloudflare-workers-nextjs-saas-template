@@ -15,53 +15,49 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-interface ConfirmDestructiveDialogProps {
-  /** The button shell that opens the dialog: callers own its variant, size, and classes. */
-  trigger: ReactElement;
-  /** What renders inside the trigger — a label, or an icon plus its screen-reader text. */
-  triggerLabel: ReactNode;
-  title: string;
-  description: ReactNode;
-  confirmLabel: string;
-  /** Replaces `confirmLabel` while the action runs. */
-  pendingLabel: string;
-  /**
-   * Return the action's promise (`executeAsync`, not `execute`) so the dialog can show progress.
-   * It closes once the action settles either way — success and failure both report by toast, and a
-   * modal left open over a finished action is the worse of the two failure modes.
-   */
-  onConfirm: () => void | Promise<unknown>;
-}
-
 // The canonical "are you sure?" for an irreversible action. Hand-rolling this block is how the
 // codebase ended up with five near-identical copies; add a prop here rather than a sixth.
-export function ConfirmDestructiveDialog({
-  trigger,
-  triggerLabel,
-  title,
-  description,
-  confirmLabel,
-  pendingLabel,
-  onConfirm,
-}: ConfirmDestructiveDialogProps) {
+export function ConfirmDestructiveDialog(props: ConfirmDestructiveDialogProps) {
+  const { title, description, confirmLabel, pendingLabel, onConfirm } = props;
   const tCommon = useTranslations("Client.Common");
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const isOpen = props.open ?? uncontrolledOpen;
+
+  function setOpen(next: boolean) {
+    if (props.open === undefined) {
+      setUncontrolledOpen(next);
+    } else {
+      props.onOpenChange?.(next);
+    }
+  }
+
+  function handleOpenChange(next: boolean) {
+    // A running action keeps the dialog open, so Escape or an outside click cannot hide it.
+    if (isPending && !next) {
+      return;
+    }
+    setOpen(next);
+  }
 
   async function confirm() {
     setIsPending(true);
 
     try {
       await onConfirm();
+    } catch {
+      // The action's own onError toast reports the failure; this only stops an unhandled rejection.
     } finally {
       setIsPending(false);
-      setIsOpen(false);
+      setOpen(false);
     }
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger render={trigger}>{triggerLabel}</DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      {props.trigger ? (
+        <DialogTrigger render={props.trigger}>{props.triggerLabel}</DialogTrigger>
+      ) : null}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -87,3 +83,36 @@ export function ConfirmDestructiveDialog({
     </Dialog>
   );
 }
+
+interface ConfirmDestructiveDialogBaseProps {
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  /** Replaces `confirmLabel` while the action runs. */
+  pendingLabel: string;
+  /**
+   * Return the action's promise (`executeAsync`, not `execute`) so the dialog can show progress.
+   * It closes once the action settles either way, and the action's toast reports the result.
+   */
+  onConfirm: () => void | Promise<unknown>;
+}
+
+/** The dialog opens from its own trigger button. */
+interface TriggerModeProps extends ConfirmDestructiveDialogBaseProps {
+  /** The button shell that opens the dialog: callers own its variant, size, and classes. */
+  trigger: ReactElement;
+  /** What renders inside the trigger — a label, or an icon plus its screen-reader text. */
+  triggerLabel: ReactNode;
+  open?: never;
+  onOpenChange?: never;
+}
+
+/** The caller owns the open state, for example a dialog opened from a menu item. */
+interface ControlledModeProps extends ConfirmDestructiveDialogBaseProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger?: never;
+  triggerLabel?: never;
+}
+
+type ConfirmDestructiveDialogProps = TriggerModeProps | ControlledModeProps;

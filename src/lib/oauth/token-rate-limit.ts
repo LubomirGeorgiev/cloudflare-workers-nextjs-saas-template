@@ -27,8 +27,8 @@ function decodeFormComponent(value: string): string | null {
   }
 }
 
-// The one scan both readers share. Values are yielded still encoded on purpose: the revocation
-// check below must never decode or copy a token secret just to establish that one is present.
+// The scan that both readers share. Values stay encoded: the revocation check below must not
+// decode or copy a token secret just to establish that one is present.
 function* matchingFormFields({
   encodedForm,
   fieldName,
@@ -131,7 +131,7 @@ function getProviderGrantIdentity(credential: string): string | null {
     return null;
   }
 
-  // The secret is deliberately discarded before hashing. Rotated refresh tokens and the original
+  // Drop the secret before hashing. Rotated refresh tokens and the original
   // authorization code therefore share one stable user/grant abuse bucket.
   return `${parts[0]}:${parts[1]}`;
 }

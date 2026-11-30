@@ -26,12 +26,11 @@ import { createRandomId } from "@/utils/random-token";
 import { requireTeamPermission } from "@/utils/team-auth";
 
 
-// Prose, not a catalog key: only a machine caller can ever hit this refusal, and it reaches one
-// verbatim as the RFC 9457 `detail`.
+// Prose, not a catalog key: only machine callers get this, as the RFC 9457 `detail`.
 const ESCALATION_DETAIL =
-  "A key cannot be granted scopes the creating credential does not itself hold.";
+  "An API key can only have scopes that the calling credential has. Remove the other scopes.";
 
-// Client-safe projection: never leaks `keyHash`, and there is no column holding the secret.
+// Safe for clients: leaves out `keyHash`. No column stores the secret.
 export interface ApiKeySummary {
   id: string;
   name: string;
@@ -60,9 +59,8 @@ interface CreateApiKeyParams {
 
 interface IssueApiKeyParams extends CreateApiKeyParams {
   /**
-   * The catalog this door mints from. `issueApiKey` never names a catalog itself, so the public
-   * door and the internal one share one creation policy and disagree on nothing but this predicate
-   * and the prefix beside it.
+   * The scope catalog for this caller. The public and admin callers share the creation rules, and
+   * differ only in this check and the key prefix.
    */
   isAllowedScope: (scope: string) => scope is GrantedScope;
   keyPrefix: string;
@@ -83,9 +81,7 @@ const SUMMARY_COLUMNS = {
 
 type ApiKeyRow = Omit<ApiKeySummary, "scopes"> & { scopes: string[]; revokedAt: Date | null };
 
-// Narrowed exactly as the principal resolver narrows, so a key issued before the audience rule
-// existed reads with the scopes it can actually use — on the settings page, in the REST listing,
-// and during an incident review alike.
+// Filter as the principal resolver does, so an older team key shows only the scopes it can use.
 function toSummary(row: ApiKeyRow): ApiKeySummary {
   return {
     id: row.id,
@@ -100,8 +96,7 @@ function toSummary(row: ApiKeyRow): ApiKeySummary {
   };
 }
 
-// Scopes are stored as a grant snapshot, so an unknown string would silently become a permanent
-// no-op grant. Reject it at the boundary and de-duplicate what survives.
+// An unknown scope would be stored and never do anything. Reject it, and remove duplicates.
 function assertValidScopes({
   scopes,
   isAllowedScope,
@@ -115,8 +110,7 @@ function assertValidScopes({
     throw new ActionError("INPUT_PARSE_ERROR", { key: "Client.Settings.ApiKeys.errorScopesRequired" });
   }
 
-  // A scope outside the door's catalog is not merely unauthorized, it is *unknown*: it fails the
-  // same check a typo does, so a public door's refusal says nothing about an internal catalog.
+  // Treat a scope from another catalog like a typo, so a public error does not reveal admin scopes.
   const valid = unique.filter(isAllowedScope);
 
   if (valid.length !== unique.length) {
@@ -126,9 +120,8 @@ function assertValidScopes({
   return valid;
 }
 
-// A team key is refused every account-level operation whatever its scopes, so granting it one
-// writes a permission that can never be exercised. `scopesForAudience` owns the rule; the write
-// path refuses what it drops, because dropping silently hands back a weaker key than was asked for.
+// A team key cannot use account-level scopes (`scopesForAudience`). Reject them instead of dropping
+// them, so the caller does not get a weaker key than it asked for.
 function assertScopesFitAudience({
   scopes,
   teamId,
@@ -150,8 +143,8 @@ function assertScopesFitAudience({
   });
 }
 
-// No privilege escalation: a bearer credential can only ever mint a key that is a subset of
-// itself. A cookie session (no principal, or `scopes: null`) may grant the whole catalog.
+// A bearer credential can only create a key with a subset of its own scopes. A cookie session
+// (no principal, or `scopes: null`) can grant any scope.
 function assertNoScopeEscalation(scopes: GrantedScope[]): void {
   const granted = getBearerPrincipal()?.scopes;
 
@@ -164,9 +157,8 @@ function assertNoScopeEscalation(scopes: GrantedScope[]): void {
   }
 }
 
-// Only a live key holds a slot: a dead row is not capacity. `LIVE_API_KEY_SQL` is the raw twin of
-// `isLiveApiKey`, needed because the guard is evaluated inside the INSERT, so concurrent creates
-// cannot both pass a stale count (D1 has no transactions — same pattern as team-writes.ts).
+// Only live keys count toward the limit. The check runs inside the INSERT (`LIVE_API_KEY_SQL`),
+// so two parallel creates cannot both pass. D1 has no transactions.
 function buildCapacityGuard({
   userId,
   teamId,
@@ -189,16 +181,12 @@ function buildCapacityGuard({
   };
 }
 
-// Expiry is collected in days by every door — the settings UI, the REST API, the admin panel — so
-// no caller has to agree with the server about time zones.
+// Every caller sends the expiry in days, so time zones do not matter.
 export function apiKeyExpiryFromDays(days?: number | null): Date | null {
   return days ? new Date(Date.now() + days * DAY_IN_MS) : null;
 }
 
-/**
- * `createApiKey` from the validated request shape both write paths already parse, so the settings
- * action and the REST route share one translation instead of each mapping the fields themselves.
- */
+/** `createApiKey` from the validated request, shared by the settings action and the REST route. */
 export function createApiKeyFromInput(input: CreateApiKeySchema) {
   return createApiKey({
     teamId: input.teamId ?? null,
@@ -208,17 +196,13 @@ export function createApiKeyFromInput(input: CreateApiKeySchema) {
   });
 }
 
-/**
- * The public door. Mints from the public catalog and nothing else, so the settings action, the REST
- * route, and MCP all refuse an unknown scope name without knowing another catalog exists.
- */
+/** Creates keys from the public scope catalog only. Used by settings, REST, and MCP. */
 export function createApiKey(params: CreateApiKeyParams): Promise<CreatedApiKey> {
   return issueApiKey({ ...params, isAllowedScope: isApiScope, keyPrefix: API_KEY_PREFIX_LIVE });
 }
 
-// Self-authenticating like its siblings: creation policy lives here, not in the transport, so every
-// write path (settings action, REST, MCP, the admin panel) mints keys under the same rules. The
-// catalog is the one thing a door decides for itself; everything below applies to all of them.
+// Checks access itself, so settings, REST, MCP, and the admin panel all use the same rules. Only
+// the scope catalog differs by caller.
 export async function issueApiKey({
   teamId = null,
   name,
@@ -230,8 +214,7 @@ export async function issueApiKey({
   const session = await requireVerifiedEmail();
   const validScopes = assertValidScopes({ scopes, isAllowedScope });
 
-  // Minting credentials is account-level: a team key must not be able to widen its own audience
-  // by issuing a key for another team, or a personal one. The route declares this too.
+  // Account-level: a team key must not create a key for another team, or a personal key.
   assertAccountAudience();
   assertNoScopeEscalation(validScopes);
   assertScopesFitAudience({ scopes: validScopes, teamId });
@@ -245,8 +228,7 @@ export async function issueApiKey({
   const d1 = db.$client;
   const id = `akey_${createRandomId()}`;
   const nowSec = toUnixSeconds(new Date());
-  // The prefix comes from the door, never from the caller's intent: a door mints from one catalog,
-  // so which prefix a key carries and which scopes it may hold are one decision made once.
+  // The prefix comes with the catalog, not from the request.
   const generated = await generateApiKey({ prefix: keyPrefix });
   const guard = buildCapacityGuard({ userId, teamId, nowSec });
 
@@ -296,9 +278,7 @@ export async function issueApiKey({
   };
 }
 
-// Only keys the owner can still use. A dead key — revoked or past its expiry — is not something
-// anyone can act on, and showing an expired one next to a live one with nothing but a date to tell
-// them apart is what made a dead key read as working. The admin team listing filters the same way.
+// Only keys the owner can still use. Expired keys next to live ones looked like working keys.
 async function listPersonalApiKeys(): Promise<ApiKeySummary[]> {
   const session = await requireVerifiedEmail();
   const db = getDB();
@@ -316,30 +296,20 @@ async function listPersonalApiKeys(): Promise<ApiKeySummary[]> {
   return rows.map(toSummary);
 }
 
-/**
- * A key every one of whose scopes is in the public catalog. The owner-facing listings return this
- * narrower type, so the settings scope picker — which can only render public scopes — is handed a
- * value the type system already guarantees it can represent.
- */
+/** A key whose scopes are all public. The settings scope picker can show only this type. */
 export interface PublicApiKeySummary extends Omit<ApiKeySummary, "scopes"> {
   scopes: ApiScope[];
 }
 
-// The one classification the listings and the re-scope guard share, so no key is offered an edit
-// control the guard then refuses. It reads a summary, whose scopes `toGrantedScopes` has already
-// narrowed; a key mixing the two catalogs belongs with the internal ones.
+// Shared by the listings and the re-scope guard, so the UI never offers an edit that then fails.
+// A key with both public and admin scopes counts as internal.
 export function isPublicApiKey(key: ApiKeySummary): key is PublicApiKeySummary {
   return key.scopes.every(isApiScope);
 }
 
 /**
- * The owner-facing listing: account settings and `GET /api/v1/api-keys` both read it.
- *
- * Keys carrying a scope outside the public catalog are excluded, and that exclusion is load-bearing
- * rather than cosmetic. This response is reachable with `api-keys:read`, which a third-party OAuth
- * client can hold — listing an internal key here would publish the internal scope names to exactly
- * the audience the separate catalog exists to keep them from. Those keys are managed in the admin
- * panel, and an admin can still see and revoke any user's keys from the user detail page.
+ * The owner's key list, for account settings and `GET /api/v1/api-keys`. Leave out keys with admin
+ * scopes: third-party OAuth clients can hold `api-keys:read`, and must not see admin scope names.
  */
 export async function listUserApiKeys(): Promise<PublicApiKeySummary[]> {
   return (await listPersonalApiKeys()).filter(isPublicApiKey);
@@ -351,9 +321,8 @@ export async function listOwnInternalApiKeys(): Promise<ApiKeySummary[]> {
 }
 
 /**
- * A team key can never hold an internal scope — those are account-only, so `toSummary` already
- * narrows them away for any row with a `teamId`. The filter states that rather than assuming it,
- * which is also what lets this return the type the team settings picker needs.
+ * Team keys cannot hold admin scopes. The filter makes that explicit, and gives the team settings
+ * picker the type it needs.
  */
 export async function listTeamApiKeys({
   teamId,
@@ -375,8 +344,8 @@ export async function listTeamApiKeys({
   return rows.map(toSummary).filter(isPublicApiKey);
 }
 
-// Revalidation target for the surface a key is rendered on; null for a personal key. Carries no
-// authorization of its own, so only call it alongside an authorized read or write on the same key.
+// The page to revalidate for a key, or null for a personal key. It checks no access, so call it
+// only next to an authorized read or write of the same key.
 export async function getApiKeyTeamSlug({ keyId }: { keyId: string }): Promise<string | null> {
   const db = getDB();
 
@@ -389,8 +358,8 @@ export async function getApiKeyTeamSlug({ keyId }: { keyId: string }): Promise<s
   return row?.team?.slug ?? null;
 }
 
-// Re-scoping is a write on a live credential, so it answers to the same policy minting one does:
-// account audience, no escalation, and the caller's team permission when the key belongs to a team.
+// Changing scopes follows the same rules as creating a key: account audience, no escalation, and
+// the team permission for a team key.
 export async function updateApiKeyScopes({
   keyId,
   scopes,
@@ -410,17 +379,15 @@ export async function updateApiKeyScopes({
     columns: { ...SUMMARY_COLUMNS, userId: true, keyHash: true },
   });
 
-  // Same response for "not yours", "does not exist", and "already revoked" so key ids cannot be
-  // probed, and so a revoked row stays as unactionable as it is invisible.
+  // Same error for "not yours", "does not exist", and "revoked", so key ids cannot be guessed.
   if (!key || key.revokedAt || (!key.teamId && key.userId !== session.userId)) {
     throw new ActionError("NOT_FOUND", { key: "Client.Settings.ApiKeys.errorKeyNotFound" });
   }
 
   assertScopesFitAudience({ scopes: validScopes, teamId: key.teamId });
 
-  // Defense in depth: no UI offers this, but a caller that knows a key id reaches here, and this
-  // path can only express public scopes, so re-scoping an internal key would silently strip it.
-  // Classified exactly as the listings classify it, so what is shown and what is allowed agree.
+  // No UI offers this, but a caller with the key id can get here. This path sets only public
+  // scopes, so it would remove the admin scopes of an internal key.
   if (!isPublicApiKey(toSummary(key))) {
     throw new ActionError("FORBIDDEN", { key: "Client.Settings.ApiKeys.errorKeyNotEditable" });
   }
@@ -431,19 +398,15 @@ export async function updateApiKeyScopes({
 
   await db.update(apiKeyTable).set({ scopes: validScopes }).where(eq(apiKeyTable.id, keyId));
 
-  // The KV snapshot embeds the granted scopes, so without this a narrowed key would keep its old
-  // power until the cache TTL expired it.
+  // The KV snapshot holds the scopes. Without this, a narrowed key keeps its old scopes until the TTL.
   await deleteApiKeyCache({ keyHash: key.keyHash });
 
   return toSummary({ ...key, scopes: validScopes });
 }
 
 /**
- * Revoke one key on its owner's instruction: the row leaves D1 and the snapshot leaves KV, now.
- *
- * A revoked key was never readable anywhere — every listing filters it, authentication refuses it,
- * and `unbanUser` never restores one — so a tombstone would only be data nobody can reach. This
- * runs the one bulk path, so a ban, a demotion, and an owner revoke all stamp then delete alike.
+ * Revoke one key for its owner. Deletes the row from D1 and the snapshot from KV. No reader uses a
+ * revoked row, so no tombstone is kept.
  */
 export async function revokeApiKey({ keyId }: { keyId: string }): Promise<{ success: true }> {
   const session = await requireVerifiedEmail();
@@ -454,8 +417,7 @@ export async function revokeApiKey({ keyId }: { keyId: string }): Promise<{ succ
     columns: { id: true, userId: true, teamId: true },
   });
 
-  // Same response for "not yours" and "does not exist" so key ids cannot be probed. A key this
-  // path already deleted answers the same way, which is the honest answer once the row is gone.
+  // Same error for "not yours", "does not exist", and "already deleted", so key ids cannot be guessed.
   if (!key || (!key.teamId && key.userId !== session.userId)) {
     throw new ActionError("NOT_FOUND", { key: "Client.Settings.ApiKeys.errorKeyNotFound" });
   }

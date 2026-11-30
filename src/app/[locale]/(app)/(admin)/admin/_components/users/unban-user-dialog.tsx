@@ -26,34 +26,29 @@ import {
 import { unbanUserAction } from "../../_actions/user-ban-actions"
 import { BanDecisionFields } from "./ban-decision-fields"
 
-// The same three controls as the ban dialog, in the same order. Reversing a fraud ban needs an
-// author and a justification as much as making one does, so the internal reason is required here
-// too, and it is just as unreachable from the email payload.
+// An unban needs an internal reason too, like the ban.
 
-/**
- * What an unban does NOT restore. Stated before staff confirm, because an unbanned customer who
- * returns to a silently free team with dead API keys is the support ticket this prevents.
- */
+/** What lifting the ban doesn't restore, shown before staff confirm. */
 function NotRestoredList({ cancelledSubscriptionCount }: { cancelledSubscriptionCount: number }) {
   return (
     <div className="rounded-md border bg-muted/40 p-4 text-sm">
-      <p className="font-medium">Unban restores sign-in, and nothing else.</p>
+      <p className="font-medium">Lifting the ban restores sign-in only. It doesn&apos;t restore:</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-        <li>API keys stay revoked. The account has to create new ones.</li>
-        <li>OAuth grants stay revoked. Each client has to be re-authorized.</li>
-        <li>Sent invitations stay revoked. They have to be re-sent.</li>
-        <li>Team memberships were never touched, so they are intact.</li>
+        <li>API keys. The user has to create new ones.</li>
+        <li>Connected apps. Each app has to be authorized again.</li>
+        <li>Sent invitations. They have to be sent again.</li>
         {cancelledSubscriptionCount > 0 ? (
           <li>
             {cancelledSubscriptionCount === 1
-              ? "The cancelled subscription is gone"
-              : `The ${cancelledSubscriptionCount} cancelled subscriptions are gone`}
-            . The owner has to subscribe again, and the unused part of the paid period is not
-            refunded — issue a refund by hand in Stripe if one is owed.
+              ? "The cancelled subscription"
+              : `The ${cancelledSubscriptionCount} cancelled subscriptions`}
+            . The owner has to subscribe again. Unused paid time isn&apos;t refunded. If a refund
+            is owed, issue it in Stripe.
           </li>
         ) : null}
-        <li>The free trial is not available again; the trial stamp is still set.</li>
+        <li>A free trial they already used.</li>
       </ul>
+      <p className="mt-2 text-muted-foreground">Team memberships didn&apos;t change during the ban.</p>
     </div>
   )
 }
@@ -86,7 +81,7 @@ export function UnbanUserDialog({
     },
     onSuccess: ({ data }) => {
       if (data?.noticeOutcome === "queue-failed") {
-        toast.warning("Ban lifted. The notice could not be queued; send it by hand.")
+        toast.warning("Ban lifted, but the notice wasn't queued. Send it by hand.")
       } else {
         toast.success(
           data?.noticeOutcome === "queued"
@@ -110,7 +105,7 @@ export function UnbanUserDialog({
         <DialogHeader>
           <DialogTitle>Lift this ban</DialogTitle>
           <DialogDescription>
-            The account can sign in again as soon as this lands.
+            The account can sign in again right away.
           </DialogDescription>
         </DialogHeader>
 
@@ -125,7 +120,7 @@ export function UnbanUserDialog({
               internalReasonPlaceholder="Appeal upheld; the chargebacks were fraud on their card"
               externalReasonPlaceholder="Thanks for your patience while we reviewed this."
               sendEmailLabel="Email the user that their account is restored"
-              sendEmailDescription="The notice lists what did not come back, not just that access is back."
+              sendEmailDescription="The email also lists what wasn't restored."
             />
 
             <DialogFooter>

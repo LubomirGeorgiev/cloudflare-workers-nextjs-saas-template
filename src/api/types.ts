@@ -3,8 +3,8 @@ import type { Hono } from "hono";
 import type { ApiPrincipal } from "@/lib/api/principal";
 import type { RateLimitSnapshot } from "@/utils/with-rate-limit";
 
-// One Hono environment for the whole API: `Bindings` is the Worker env (D1/KV/queues),
-// and the authenticated principal is published as a context variable by the auth middleware.
+// The Hono environment for the API. `Bindings` is the Worker env. The auth middleware sets the
+// principal as a context variable.
 export interface ApiEnv {
   Bindings: Env;
   Variables: {

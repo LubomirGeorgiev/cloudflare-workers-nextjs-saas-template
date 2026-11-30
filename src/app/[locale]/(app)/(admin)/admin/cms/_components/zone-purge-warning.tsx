@@ -207,14 +207,14 @@ const CMS_PURGE_WARNING_COPY: Record<CmsPurgeWarning, { title: string; descripti
     title: "The Cloudflare zone purge failed",
     description:
       "The change is saved. Other data centers can show the old page for up to " +
-      `${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes. To clear them now, run Purge Edge HTML ` +
-      "Cache in Admin > System.",
+      `${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes. To clear them now, run Purge edge HTML ` +
+      "cache in Admin > System.",
   },
   [CMS_PURGE_WARNING.WORKERS_CACHE_FAILED]: {
     title: "The Workers Caching purge failed",
     description:
       "The change is saved. Edge copies of the Markdown pages, the sitemap, and the other machine " +
-      "responses can stay until they expire. To clear them now, run Purge Workers CDN Cache in " +
+      "responses can stay until they expire. To clear them now, run Purge Workers CDN cache in " +
       "Admin > System.",
   },
   [CMS_PURGE_WARNING.ZONE_UNCONFIGURED]: {

@@ -20,7 +20,7 @@ import {
 
 type CmsEntryResponse = v.InferOutput<typeof adminCmsEntrySchema>;
 
-/** The heavy `content` and `fields` columns are deliberately absent: this is an index, not a read. */
+/** Leaves out the large `content` and `fields` columns. This is a list, not a full read. */
 function toCmsEntryResponse(entry: {
   id: string;
   collection: string;
@@ -51,10 +51,9 @@ export const adminCmsRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.cms],
       summary: "List CMS entries in a collection",
       description:
-        "Lists entries in one configured CMS collection across every status and locale, including " +
-        "drafts, scheduled, and archived entries that the public site never renders. Reads live " +
-        "database state rather than the cached public projection, so an entry edited a moment ago " +
-        "is already reflected here.",
+        "Lists the entries of one CMS collection in every status and locale, including drafts, " +
+        "scheduled, and archived entries. Reads the database, not the public cache, so recent " +
+        "edits show at once.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "A page of CMS entries.", schema: adminCmsEntryListSchema }),
@@ -82,9 +81,9 @@ export const adminCmsRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.cms],
       summary: "Publish a CMS entry",
       description:
-        "Sets an entry's status to `published` and stamps `publishedAt` if it has none, which " +
-        "makes it visible on the public site and purges the cached pages that render it. An entry " +
-        "that is already published is returned unchanged, so this is safe to retry.",
+        "Sets an entry's status to `published`, and sets `publishedAt` if it is empty. The entry " +
+        "shows on the public site, and its cached pages are purged. Returns the entry. An entry " +
+        "that is already published comes back unchanged, so you can retry safely.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({ description: "The published entry.", schema: adminCmsEntrySchema }),

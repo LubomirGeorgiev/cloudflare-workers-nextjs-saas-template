@@ -4,15 +4,9 @@ import { ActionError } from "@/lib/action-error";
 import { assertTeamAudience, isTeamInAudience } from "@/lib/api/principal";
 import { getActiveTeamMembership } from "./team-membership";
 
-// Authorization is D1-authoritative: the KV session provides identity only, and every
-// membership/permission decision is made against the current D1 membership + role state
-// (via the request-cached getActiveTeamMembership) so revocation and expiry take effect
-// immediately rather than waiting for the ~30-day KV session to churn.
-//
-// These three are also the audience chokepoint for bearer credentials: a team API key may only
-// ever act on the team it was created for, so an individual route cannot forget the check. Like a
-// scope, the audience only narrows — a cookie session has none and is unaffected. `has*` probes
-// answer false for a foreign team; only `require*` throws, and only once.
+// Decide team access from D1, not from the KV session, so a revoked membership stops at once.
+// These functions also check the audience of a team API key: it can act only on its own team.
+// `has*` returns false for another team. Only `require*` throws.
 
 // This function doesn't throw exceptions, making it easier to use in pages
 export const hasTeamMembership = async (teamId: string) => {

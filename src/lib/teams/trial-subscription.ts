@@ -107,10 +107,8 @@ function createTrialSubscription(
   });
 }
 
-// Card-first trial flow, step 2 (service): the full attempt lifecycle behind
-// completeTrialAction. Transitions: pending (reservation acquired) → created (subscription
-// exists) → finalized (team+user stamped, reservation released) / definitely-failed
-// (reservation released, error rethrown) / ambiguous (reservation retained for recovery).
+// Card-first trial, step 2: the attempt lifecycle behind completeTrialAction. States: pending →
+// created → finalized, or definitely-failed (released, rethrown), or ambiguous (kept for recovery).
 export async function completeTrialSubscription(params: CompleteTrialSubscriptionParams): Promise<void> {
   const { teamId, userId, actingUserEmail, setupIntentId } = params;
   const stripe = await getStripe();
@@ -181,10 +179,8 @@ export async function completeTrialSubscription(params: CompleteTrialSubscriptio
       consentMetadata: trialConsentMetadata(setupIntent),
     });
   } catch (stripeError) {
-    // Release ONLY when Stripe definitely created nothing (a rejected request), so the user
-    // can retry. On an ambiguous failure keep the reservation — a second trial must stay
-    // blocked — and stamp the attempt so the recovery sweep can later settle it against
-    // Stripe using the same reservation-derived idempotency key.
+        // Release only when Stripe created nothing, so the user can retry. On an ambiguous failure, keep
+        // the reservation and mark the attempt, so the recovery sweep settles it with the same key.
     if (isDefiniteStripeFailure(stripeError)) {
       await releaseTrialReservation({ teamId, userId });
     } else {

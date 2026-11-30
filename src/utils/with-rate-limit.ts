@@ -141,8 +141,8 @@ export const RATE_LIMITS = {
     windowInSeconds: Math.floor(ms("1 minute") / 1000),
   },
   // Admin icon picker, shared by its search and its upload parse. Each search is one outbound call
-  // to the icon service on a cache miss, so the budget is what keeps a held-down key from becoming
-  // a burst of third-party requests.
+  // to the icon service on a cache miss, so the budget stops a held-down key from sending a burst
+  // of third-party requests.
   CMS_ICON_PICKER: {
     identifier: "cms-icon-picker",
     limit: 60,
@@ -160,7 +160,7 @@ export const RATE_LIMITS = {
     deferWrite: true,
   },
   // Charged only when a request fails to authenticate, so credential spraying is bounded
-  // by IP without touching legitimate traffic. Deliberately NOT deferred, unlike API_AUTHED:
+  // by IP without touching legitimate traffic. Not deferred, unlike API_AUTHED:
   // this is the adversarial limit, and it costs a failed request nothing to await.
   API_ANON: {
     identifier: "api-anon",
@@ -178,7 +178,7 @@ export const RATE_LIMITS = {
   // valid authorization code or refresh token cannot be used for unbounded record churn.
   OAUTH_TOKEN_IP: {
     identifier: "oauth-token-ip",
-    // Deliberately broad: hosted agent platforms can send many users through shared egress.
+    // Broad, because hosted agent platforms can send many users through shared egress.
     limit: 1_200,
     windowInSeconds: Math.floor(ms("1 minute") / 1000),
   },

@@ -16,10 +16,8 @@ import { isValidEmailPattern } from "@/utils/email-pattern";
 // internal route all spread these fields, so the accepted pattern format exists once in the
 // codebase and the form can never accept a shape the matcher would not recognise.
 export const createBlockedEmailFields = {
-  // One flat pipe rather than `minMaxString(...)` wrapped in a check: `bounded-strings.test.ts`
-  // reads the bound off this node's own actions, and a nested pipe hides it from that walk.
-  // `isValidEmailPattern` is the same parser the service stores from and the matcher reads with,
-  // and it runs last so an oversized value trips the length rule first.
+    // One flat pipe, so `bounded-strings.test.ts` can read the bound. `isValidEmailPattern` is the
+    // parser that the service and the matcher use. It runs last, so the length rule fails first.
   pattern: v.pipe(
     v.string(),
     v.trim(),

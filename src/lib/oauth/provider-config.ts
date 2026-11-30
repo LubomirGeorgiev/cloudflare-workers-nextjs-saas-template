@@ -42,11 +42,9 @@ export const oauthCoreOptions = {
   // on first registration, never at startup: this module is on the cold path of every request.
   clientRegistrationCallback: async (options) =>
     (await import("@/lib/oauth/registration-policy")).validateDcrRegistration(options),
-  // Consent-time props know nothing about the token they will ride on, and a client may downscope
-  // at the token endpoint. Stamping the grant id and the *effective* scopes per access token is
-  // what lets the API middleware authorize against what this token actually carries.
-  // `requestedScope` is already the granted∩requested set; returning no `accessTokenScope`
-  // leaves the library's own scoping untouched.
+    // A client can downscope at the token endpoint, so stamp the grant id and the effective scopes on
+    // each access token for the API middleware. `requestedScope` is already granted ∩ requested.
+    // With no `accessTokenScope`, the library's own scoping stays as it is.
   tokenExchangeCallback: ({ grantId, requestedScope, props }) => ({
     accessTokenProps: {
       ...(props as OAuthBearerProps),

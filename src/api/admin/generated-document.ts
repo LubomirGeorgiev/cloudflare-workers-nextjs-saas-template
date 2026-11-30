@@ -6,13 +6,8 @@ import type { OpenAPIV3_1 } from "openapi-types";
 import { JSON_CONTENT_TYPE } from "@/constants";
 import { INTERNAL_API_DOCUMENT_CACHE_CONTROL } from "@/constants/cache-control";
 
-// The internal document, built at build time alongside the public one by
-// `scripts/generate-openapi.mjs`. Read by the internal MCP server's tool derivation and, through
-// `adminApiDocumentResponse` below, by `ADMIN_API_OPENAPI_PATH`.
-//
-// Unlike the public twin, these bytes describe the whole internal surface: only an admin cookie
-// session or admin bearer credential gets them (`src/api/admin/openapi-endpoint.ts`), and
-// `no-store` keeps every cache out of that decision.
+// The internal document, built by `scripts/generate-openapi.mjs`. Only an admin session or admin
+// bearer credential can read it (`src/api/admin/openapi-endpoint.ts`), so it is sent as `no-store`.
 
 /** The one response for the document, so no caller can drift on status, headers, or caching.
  * Answering with the built bytes costs no serialization. */

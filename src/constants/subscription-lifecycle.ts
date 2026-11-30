@@ -152,23 +152,9 @@ export function mustPayOrCancel(status: string | null | undefined): boolean {
 }
 
 /**
- * The parameters for an immediate cancel of a subscription in `status`. The user, staff, ban, and
- * settle paths all pass these, so the per-status `invoiceOnCancel` decision lives in one place.
- * The EU withdrawal is the one cancel that does not: it passes `WITHDRAWAL_CANCEL_PARAMS`.
- *
- * Both Stripe defaults are wrong for a subscription that ran, so both are stated:
- * - `invoice_now: true` raises a final invoice covering pending proration items and any
- *   un-invoiced metered usage. With both flags false Stripe DELETES pending prorations, which is
- *   money we are already owed. An `incomplete` subscription collected nothing, so it passes false.
- * - `prorate: false` keeps the default deliberately. Setting it true would credit the customer
- *   for unused time, which is a pricing policy change, not a bug fix.
- *
- * The rule for a fork that adds metered billing: the ban and cancel paths must bill unbilled
- * usage and must never credit unused time. Never reach for `clear_usage` on these paths.
- *
- * Deliberately NOT used by the race and orphan cleanups (`convergeOnWinningCheckout`,
- * `discardLosingTrial`, `cancelOrphanIfPresent`): those discard a subscription the customer never
- * used, and invoicing one would bill them for something that never existed.
+ * The parameters for an immediate cancel of a subscription in `status`. Every cancel uses them,
+ * except the EU withdrawal and the race and orphan cleanups. See "Billing" in
+ * docs/account-suspension-and-blocklist.md for the Stripe defaults and the metered-billing rule.
  */
 export function cancelParamsForStatus(status: string | null | undefined): StripeCancelParams {
   return {

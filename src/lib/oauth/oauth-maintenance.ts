@@ -46,10 +46,8 @@ interface OAuthClientRenewalResult {
 
 type RenewalOutcome = keyof OAuthClientRenewalResult;
 
-// `updateClient(clientId, {})` re-puts the KV client record and re-applies its registration TTL —
-// the official API doubling as our renewal mechanism, so verified apps never rot and no client
-// record is immortal. Unverified apps are deliberately skipped: they expire on normal DCR garbage
-// collection. Returns how each attempted client came out.
+// `updateClient(clientId, {})` writes the KV client record again with its registration TTL, which
+// renews verified apps. Unverified apps expire through normal DCR cleanup. Returns each result.
 export async function renewVerifiedOAuthClients(
   now = new Date(),
 ): Promise<OAuthClientRenewalResult> {

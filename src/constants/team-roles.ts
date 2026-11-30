@@ -1,6 +1,5 @@
-// Import-free on purpose: client components render role labels, and a Drizzle import here would
-// pull the whole schema into every client chunk that reads a role. The one import site for every
-// consumer, server or client — `src/db/schema.ts` no longer re-exports these.
+// Keep this file import-free: client components render role labels, and a Drizzle import would add
+// the schema to every client chunk that reads a role. Import roles from here, server or client.
 
 // System-defined roles - these are always available
 export const SYSTEM_ROLES_ENUM = {

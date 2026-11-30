@@ -25,10 +25,8 @@ import { mapInBatches } from "@/utils/map-in-batches";
 import { hashToken } from "@/utils/random-token";
 import { createBackgroundTouch } from "@/utils/throttled-background-touch";
 
-// `lastUsedAt` is a usage hint, not an audit trail. The snapshot is deliberately NOT rewritten on a
-// touch: refreshing its TTL would keep a busy key cached forever and defeat revocation. That makes
-// the stored stamp permanently stale within a generation, so it can only rule out the first write —
-// the isolate-local throttle below is what bounds a hot key to one write per interval.
+// `lastUsedAt` is a usage hint, not an audit trail. A touch does not rewrite the snapshot: a new TTL
+// would keep a busy key cached and block revocation. The isolate throttle below limits the writes.
 export const LAST_USED_UPDATE_INTERVAL_MS = ms("5m");
 
 // Mirrors TEAM_SESSION_REFRESH_BATCH_SIZE: KV fan-out for one user's credentials stays bounded.
@@ -97,7 +95,7 @@ const apiKeyUsageTouch = createBackgroundTouch({
 
 function touchLastUsedAt({ keyId, lastUsedAt }: { keyId: string; lastUsedAt: number | null }): void {
   // The persisted stamp skips the write another isolate already made; the throttle inside
-  // `apiKeyUsageTouch` is what stops every later hit on this stale snapshot from repeating it.
+  // `apiKeyUsageTouch` stops every later hit on this stale snapshot from repeating it.
   if (lastUsedAt !== null && Date.now() - lastUsedAt < LAST_USED_UPDATE_INTERVAL_MS) {
     return;
   }
@@ -192,8 +190,8 @@ export async function deleteApiKeyCache({ keyHash }: { keyHash: string }): Promi
 }
 
 // D1 is the index the KV key space cannot be: `api_key_user_id_idx` already maps a user to every
-// hash their snapshots are keyed by, and a row cannot lose a write to a concurrent one. Revoked
-// rows are included deliberately — re-deleting a gone snapshot is free, missing a live one is not.
+// hash their snapshots are keyed by, and a row cannot lose a write to a concurrent one. Include revoked
+// rows: re-deleting a gone snapshot is free, missing a live one is not.
 export async function purgeUserApiKeyCache(userId: string): Promise<void> {
   const keys = await getDB()
     .select({ keyHash: apiKeyTable.keyHash })

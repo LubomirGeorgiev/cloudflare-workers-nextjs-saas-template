@@ -103,9 +103,9 @@ function runMaintenanceTask({
   });
 }
 
-// Every maintenance task gets its own settlement: the cron promise is what `waitUntil` keeps the
-// isolate alive for, so one rejection short-circuiting a sibling would cut that sibling's work off
-// mid-flight. Never rejects, which is what makes the `Promise.all`s below safe.
+// Each maintenance task settles on its own. `waitUntil` keeps the isolate alive for the cron
+// promise, so one rejection could cut off a sibling task. This never rejects, so the
+// `Promise.all`s below are safe.
 async function runMaintenanceSpan({
   task,
   run,
@@ -178,12 +178,9 @@ async function runEuWithdrawalMaintenance({ env, now }: { env: Env; now: Date })
   });
 }
 
-// OAuth housekeeping: provider GC, stale CIMD mirror pruning, and the renewal touch that keeps
-// verified clients' KV records alive. They are independent, so they settle independently.
-//
-// Queue dispatch and trial recovery need every 5-minute tick; these do not. Their deadlines are
-// days wide and the provider sweep pays two KV list operations per call, so KV holds the last run
-// and the claim below skips the ticks in between.
+// OAuth maintenance: provider GC, CIMD mirror pruning, and the renewal of verified clients' KV
+// records. Each settles separately. The deadlines are days long and the provider sweep costs two KV
+// list calls, so KV holds the last run and most 5-minute ticks skip it.
 async function runOAuthMaintenance({ env, now }: { env: Env; now: Date }): Promise<void> {
   await runMaintenanceSpan({
     task: "oauth_maintenance",
@@ -227,12 +224,9 @@ async function runOAuthMaintenance({ env, now }: { env: Env; now: Date }): Promi
   });
 }
 
-// Data retention: delete the rows whose own lifetime has run out. Nothing here changes what the
-// app allows — a revoked or expired credential is already refused everywhere — so these deletes
-// only reclaim storage and shorten how long dead personal data is kept.
-//
-// Paced like the OAuth sweeps: the deadlines are days wide, so most 5-minute ticks skip them. Each
-// table settles separately, because one failing must not cost the other its run.
+// Data retention: delete rows whose lifetime ended. Access rules do not change, so this only frees
+// storage and keeps dead personal data for less time. Paced like the OAuth sweeps. Each table
+// settles separately, so one failure does not skip the other.
 async function runRetentionMaintenance({ env, now }: { env: Env; now: Date }): Promise<void> {
   await runMaintenanceSpan({
     task: "retention_maintenance",

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Scheduled Jobs | Admin",
-  description: "Inspect scheduled jobs stored in D1 and Cloudflare Queues",
+  description: "Scheduled jobs in D1 and the scheduler queue",
 };
 
 export default async function AdminJobsPage() {
@@ -64,7 +64,7 @@ export default async function AdminJobsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Scheduled Jobs</h1>
           <p className="mt-2 text-muted-foreground">
-            Inspect deferred scheduler payloads in D1 and messages waiting in the Cloudflare scheduler queue.
+            Jobs waiting in D1 and messages waiting in the scheduler queue.
           </p>
         </div>
         <D1ScheduledJobsTable jobs={d1JobRows} />

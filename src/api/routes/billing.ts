@@ -19,9 +19,9 @@ export const billingRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.billing],
       summary: "Get a team's subscription",
       description:
-        "Read-only summary of a team's plan, subscription status, billing interval, add-on units, " +
-        "and renewal date. Requires the `access_billing` permission. Checkout and plan changes are " +
-        "not exposed over the API.",
+        "Returns a team's plan, subscription status, billing interval, add-on units, and renewal " +
+        "date. Read-only. Requires the `access_billing` permission. The API cannot start a " +
+        "checkout or change the plan.",
       scope: "billing:read",
       audience: "team",
       responses: {

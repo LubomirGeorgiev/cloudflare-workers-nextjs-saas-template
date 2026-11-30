@@ -10,7 +10,7 @@ import { SystemActions } from "./_components/system-actions";
 
 export const metadata: Metadata = {
   title: "System | Admin",
-  description: "Run system maintenance tasks for search indexes and caches",
+  description: "Rebuild search indexes and clear caches",
 };
 
 export default async function AdminSystemPage() {
@@ -31,7 +31,7 @@ export default async function AdminSystemPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">System</h1>
           <p className="mt-2 text-muted-foreground">
-            Maintenance tasks for CMS search indexes, data cache, and the CDN caches.
+            Rebuild search indexes and clear caches.
           </p>
         </div>
 
@@ -40,8 +40,8 @@ export default async function AdminSystemPage() {
         <SystemActions availability={availability} />
 
         <p className="text-sm text-muted-foreground">
-          The same tasks are available on the internal admin API and MCP server under the
-          &quot;System&quot; tag. The operations are listed in the OpenAPI document linked on the{" "}
+          You can also run these tasks through the internal API and MCP server, under the
+          &quot;System&quot; tag. See the{" "}
           <Link href="/admin/api" className="underline underline-offset-4">
             Internal API
           </Link>{" "}

@@ -13,9 +13,8 @@ import { applyRateLimitHeaders } from "@/lib/api/rate-limit-headers";
 import { teamIdParamSchema } from "@/schemas/api/common.schema";
 import { readBoundedRequestBody } from "@/utils/bounded-request-body";
 
-// Machine clients get stable codes, never localized prose, so the copy here is deliberately
-// untranslated: `code` is the contract, `detail` is a hint for a human reading a log.
-// Deliberately more specific than the generic NOT_FOUND prose: a bad path is not a missing record.
+// Machine responses stay English. Clients branch on `code`. A bad path gets its own detail,
+// because it is not a missing record.
 const UNKNOWN_ENDPOINT_DETAIL = "Unknown API endpoint.";
 const MALFORMED_BODY_DETAIL = "The request body is not valid JSON.";
 const OVERSIZED_BODY_DETAIL = `The request body must be at most ${API_JSON_BODY_MAX_BYTES} bytes.`;
@@ -26,9 +25,8 @@ const NOT_JSON_BODY_DETAIL =
 const JSON_CONTENT_TYPE_PATTERN = /^application\/([a-z-.]+\+)?json(;|$)/i;
 
 /**
- * Hono throws `HTTPException` from `validator()` when a body declared as JSON cannot be parsed
- * (malformed, or empty) — before our validation hook ever runs. That is a caller mistake, so it
- * has to become the same 400 a rejected field does instead of falling through to the unmapped 500.
+ * Hono throws `HTTPException` for a malformed or empty JSON body before our hook runs. Map it to
+ * the same 400 as a rejected field, not to a 500.
  */
 function toMappedError(error: unknown): unknown {
   if (error instanceof HTTPException && error.status === 400) {
@@ -38,15 +36,15 @@ function toMappedError(error: unknown): unknown {
   return error;
 }
 
-// Single exit for everything the routes throw: ActionError from the service layer, RateLimitError
-// from the limiters, and anything unexpected (mapped to a 500 that leaks nothing).
+// Maps everything the routes throw: ActionError, RateLimitError, and unknown errors (a 500 that
+// shows no internals).
 export const problemJsonErrorHandler: ErrorHandler<ApiEnv> = (error, c) => {
   const response = toProblemResponse(
     actionErrorToProblem({ error: toMappedError(error), request: c.req.raw }),
   );
 
-  // A thrown handler unwinds past the rate-limit middleware, so the charged quota is published
-  // here instead. A 429 already carries the bucket that refused it and is left alone.
+  // A thrown error skips the rate-limit middleware, so add the quota headers here. A 429 already
+  // has them.
   applyRateLimitHeaders({ headers: response.headers, quota: c.get("rateLimitQuota") });
 
   return response;
@@ -88,12 +86,8 @@ type ValidatorTarget = Parameters<typeof validator>[0];
 type ValidatorSchema = Parameters<typeof validator>[1];
 
 /**
- * The only way routes should validate. Threading `validationHook` by hand made it a third argument
- * that must never differ — a route that forgot it would answer a bad request with Hono's plain-text
- * 400 instead of problem+json. Here it is a default nothing can omit.
- *
- * The target is taken from this call rather than from the hook's payload: it is what tells a
- * caller whether a rejected value came from the body, the query, or the path.
+ * Routes validate only through this, so a bad request always gets problem+json, not Hono's plain
+ * text 400. The target tells the caller if the bad value is in the body, query, or path.
  */
 export function apiValidator<Target extends ValidatorTarget, Schema extends ValidatorSchema>(
   target: Target,
@@ -107,9 +101,8 @@ export function apiValidator<Target extends ValidatorTarget, Schema extends Vali
 }
 
 /**
- * Hono's JSON validator buffers the whole body before it parses. This reads a clone first and stops
- * at the cap, so an oversized body never reaches that unbounded read. The validator then reads the
- * original, which the clone already proved to be within the cap.
+ * Hono's JSON validator reads the full body with no limit. Read a clone first and stop at the cap,
+ * so an oversized body fails before that read.
  */
 function withBoundedJsonBody<Handler extends MiddlewareHandler>(validatorMiddleware: Handler): Handler {
   const bounded: MiddlewareHandler<ApiEnv> = async (c, next) => {

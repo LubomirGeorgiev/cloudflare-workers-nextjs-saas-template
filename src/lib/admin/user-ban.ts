@@ -27,13 +27,9 @@ import { deleteAllSessionsOfUser, updateAllSessionsOfUser } from "@/utils/kv-ses
 import { purgeUserPrincipalCaches } from "@/utils/kv-principal-purge";
 import { mapInBatches } from "@/utils/map-in-batches";
 
-// Banning and unbanning one account. A ban keeps the row and takes away every way to
-// authenticate: cookie sessions, API keys, and OAuth grants. It is not a deletion and it is not
-// an erasure — see `docs/` and the decisions listed in this file's comments.
-//
-// Deliberately *not* self-authenticating, exactly like `./users.ts`: the panel authorizes with a
-// cookie session (`requireAdmin`) and the internal API with a bearer credential
-// (`assertAdminPrincipal`). Never mount one of these on a route without a guard ahead of it.
+// Ban and unban one account. A ban keeps the row and removes every way to authenticate. These
+// functions do not authorize, the same as `./users.ts`. Always put a guard in front of them.
+// See docs/account-suspension-and-blocklist.md.
 
 // Mirrors the shared `GRANT_REVOKE_BATCH_SIZE` in `@/lib/oauth/connected-apps`, which this file
 // can only reach through `loadConnectedApps()`: a static import of it breaks the OpenAPI generator.
@@ -53,10 +49,8 @@ function logBanCleanupFailure(step: string) {
   };
 }
 
-// Imported inside the function, never at module scope. The grant module reaches the OAuth
-// provider, which pulls `cloudflare:workers` in through a node_modules dependency the build-time
-// OpenAPI generator cannot resolve outside workerd — and this file is on that generator's graph.
-// `src/lib/admin/users.ts` carries the same note for the same reason.
+// Import inside the function only. The grant module imports `cloudflare:workers` through the OAuth
+// provider, and the build-time OpenAPI generator, which imports this file, cannot resolve it.
 async function loadConnectedApps() {
   return import("@/lib/oauth/connected-apps");
 }
@@ -315,13 +309,9 @@ interface TeamCancellationCounts {
 }
 
 /**
- * Cancel the subscription of every team the user owns, one `.catch` each.
- *
- * A Stripe failure never blocks the ban: it enqueues the retry job instead. One team failing must
- * not stop the others, and must not stop the cache purge that follows.
- *
- * The retry enqueue rejects only when it could not save the job row. Then nothing will ever cancel
- * that subscription, so it counts as failed — the caller must not tell the user their billing stopped.
+ * Cancel the subscription of every team the user owns, with one `.catch` each. A Stripe failure
+ * saves a retry job. If the retry job is not saved, nothing will cancel the subscription, so it
+ * counts as failed and the caller must not say that billing stopped.
  */
 async function cancelOwnedTeamSubscriptions({
   ownedTeamIds,
@@ -413,12 +403,9 @@ async function finalizeBanEvent({
 }
 
 /**
- * The notice half both actions share: the two "no notice" outcomes, and the rule that a notice is
- * only ever QUEUED. It never blocks, and its failure is logged rather than thrown — the ban or
- * unban has already landed by the time this runs, so a mail problem must not report it as failed.
- *
- * The payload itself is built by the caller. That is deliberate: the two payload shapes differ,
- * and neither has a field for the staff-only internal reason.
+ * The notice step of ban and unban. It only queues, and it logs a failure without a throw, because
+ * the ban or unban is already written. The caller builds the payload, and no payload shape has a
+ * field for the internal reason.
  */
 async function queueNotice({
   sendEmail,
@@ -452,10 +439,8 @@ async function queueNotice({
 }
 
 /**
- * Steps 2-7 of the ban: everything that takes access away. Idempotent by construction — every step
- * either finds nothing left to do or does it again harmlessly — so it runs on EVERY ban call,
- * including one against an account that is already banned. That repeat pass is the only repair a
- * partly failed ban ever gets, because each step only logs its own failure.
+ * Steps 2-7 of the ban: remove all access. Every step is idempotent, so this runs on every ban
+ * call, also for a banned account. That repeat is the only retry for a failed step.
  */
 async function enforceBanCleanup({
   userId,
@@ -505,8 +490,8 @@ async function enforceBanCleanup({
 }
 
 /**
- * The stamp on a row this call did not flip. Re-read rather than reused from the row loaded
- * earlier, because a concurrent ban may have written it since; the fallback covers a deleted row.
+ * The ban time on a row that this call did not change. Read it again, because a concurrent ban
+ * may have written it. The fallback covers a deleted row.
  */
 async function readBanStamp({
   userId,
@@ -524,30 +509,9 @@ async function readBanStamp({
 }
 
 /**
- * Ban one account.
- *
- * The order is the part that is wrong-by-default rather than wrong-by-typo:
- *
- * 1. Write `user.bannedAt`, guarded on it still being null, and append the `ban` event. D1 has no
- *    transactions, so this is durable before anything else runs and no cleanup failure may stop
- *    the steps after it. The guard makes the flip the one thing that decides the transition: a
- *    concurrent second call writes no row, so it writes no second event and sends no second notice.
- * 2-7. `enforceBanCleanup`: revoke keys, revoke grants, revoke sent invitations, cancel owned
- *    subscriptions, delete every KV session, purge the principal caches. See that function for the
- *    order and why it is that order.
- * 8. Queue the notice, last and only ever queued, so it can never fail the ban and can never
- *    announce a ban that did not land.
- *
- * Re-banning an account that is already banned repeats steps 2-7 and nothing else. Every cleanup
- * step only logs its own failure, so the repeat pass is how a half-finished ban gets repaired:
- * a session that survived a KV outage, or keys a D1 failure left live. It writes no second event
- * row and sends no second notice to somebody already told, and reports `alreadyBanned: true` with
- * the counts the repeat pass actually did.
- *
- * Propagation: KV is eventually consistent. Revocation is immediate at the writing point of
- * presence and takes up to about six minutes everywhere else: the 300-second snapshot TTL
- * (`API_KEY_CACHE_TTL_SECONDS`, and `OAUTH_GRANT_CACHE_TTL_SECONDS`, which matches it) plus the
- * ~60 seconds KV needs to propagate a delete to every location.
+ * Ban one account. Keep the step order. See "The ban order" in
+ * docs/account-suspension-and-blocklist.md. A second ban repeats only the cleanup, which is the
+ * only retry for a failed cleanup step.
  */
 export async function banUser({
   userId,
@@ -653,14 +617,8 @@ export interface UnbanUserResult {
 }
 
 /**
- * Lift a ban.
- *
- * Nothing is cleared and nothing is overwritten. The ban event keeps its reason, its actor, and
- * its notice facts forever, so a ban -> unban -> ban cycle keeps every round.
- *
- * Unban restores access. It does not restore anything that was revoked or cancelled: the API keys
- * and OAuth grants stay revoked, the sent invitations stay revoked, and the subscription is gone
- * — the owner subscribes again by hand. That list is what the notice has to carry.
+ * Lift a ban. The ban event stays as it is. Unban restores access only: keys, grants, and sent
+ * invitations stay revoked, and the subscription stays cancelled. The notice must say so.
  */
 export async function unbanUser({
   userId,

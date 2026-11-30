@@ -181,10 +181,8 @@ export async function inviteUserToTeam({
       ? (await d1.batch([buildInvitationDelete(d1, existingInvitation.id), insertInvitation]))[1]
       : await insertInvitation.run();
   } catch (error) {
-    // A concurrent invite created the (teamId, email) row between our lookup and insert. The
-    // recipient already has a pending invitation, but it carries the *other* request's token, so
-    // this request's email is intentionally not sent (only one live token per pending invite).
-    // Accepted minor race: the recipient still receives the concurrent invite's email.
+        // A concurrent invite created the (teamId, email) row first, with its own token. One live token
+        // per invite, so this request sends no email. The recipient gets the other invite's email.
     if (isUniqueConstraintError(error)) {
       return INVITE_SUCCESS;
     }

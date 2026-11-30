@@ -21,10 +21,8 @@ export const getTeamMemberManagementData = cache(async (teamId: string) => {
   const db = getDB();
   const currentMembership = await getActiveTeamMembership({ teamId, userId: session.userId });
 
-  // Pending invitations expose invitee PII (email, role, expiry). Only viewers who can manage
-  // invitations may see them — gated on the same INVITE_MEMBERS permission that creates and
-  // revokes them. Unauthorized viewers still see the member roster but never the invite list,
-  // so we skip the query entirely for them rather than fetch-then-drop.
+    // Pending invitations show invitee email, role, and expiry. Only viewers with INVITE_MEMBERS see
+    // them, so the query does not run for other viewers.
   const canManageInvitations = Boolean(
     currentMembership?.permissions.includes(TEAM_PERMISSIONS.INVITE_MEMBERS),
   );
@@ -125,11 +123,9 @@ export async function leaveTeam(teamId: string) {
   return deleteTeamMembership({ teamId, userId: session.userId });
 }
 
-// The removal itself, minus the team-permission check: an admin acting from the user detail page
-// is authorized by their system role, not by a membership they do not have. Owner protection is
-// part of the operation, not of the check, so it applies to both callers.
-//
-// Carries no authorization of its own: only call it behind one.
+// The removal without the team-permission check, for staff on the user detail page, who have no
+// membership. Owner protection is part of the removal, so it applies to both callers. It does not
+// authorize, so call it only behind a check.
 export async function deleteTeamMembership({
   teamId,
   userId
@@ -221,7 +217,7 @@ export async function getPendingInvitationsForCurrentUser() {
     },
   });
 
-  // Explicit DTO. The bearer token / token hash is deliberately never returned; the dashboard
+  // Explicit DTO. Do not return the bearer token or its hash; the dashboard
   // accepts by invitation id.
   return invitations.map(invitation => ({
     id: invitation.id,

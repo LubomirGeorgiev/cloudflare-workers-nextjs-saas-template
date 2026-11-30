@@ -14,12 +14,9 @@ interface NavigationMemo<A extends unknown[], T> {
 const registeredClears = new Set<() => void>();
 
 /**
- * A navigation read held in this isolate's memory for `DATA_CACHE_MEMORY_TTL_MS` in front of its
- * `"use cache: remote"` body, and cleared as a group by the CMS invalidation path.
- *
- * Set `dedupePerRequest` when one render asks for the read more than once: Vinext runs no
- * in-request dedupe for `"use cache"`, so React `cache` saves the repeated KV get. It keys by
- * argument identity, so only pass it for a read whose arguments are primitives.
+ * A navigation read kept in isolate memory for `DATA_CACHE_MEMORY_TTL_MS`, and cleared as a group
+ * by the CMS invalidation. Set `dedupePerRequest` when one render reads it more than once (Vinext
+ * has no in-request dedupe). React `cache` keys by identity, so use it only with primitive arguments.
  */
 export function createNavigationMemo<A extends unknown[], T>({
   build,

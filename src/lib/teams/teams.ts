@@ -27,7 +27,7 @@ import {
 } from "@/lib/teams/team-writes";
 import { createHexId, createRandomId } from "@/utils/random-token";
 
-// Deliberately narrow, client-safe projection of a team for the teams listing UI.
+// A narrow, client-safe projection of a team for the teams listing UI.
 // Excludes billingEmail, Stripe customer/subscription IDs, raw settings JSON,
 // subscription status/add-ons, and trial timestamps that live on the full team row.
 export interface TeamSummary {
@@ -50,10 +50,8 @@ export const getTeamBySlug = cache(async (teamSlug: string) => {
   return db.query.teamTable.findFirst({ where: { slug: teamSlug } });
 });
 
-// Owned counts only active system-role owner memberships; joined counts every active membership.
-// Used for the create-team caps (UX pre-check and post-insert diagnosis) — the atomic INSERT
-// guard is the actual enforcement. The active-only filter matches the capacity policy documented
-// in team-writes.ts (ACTIVE_MEMBERSHIP_PREDICATE): inactive/expired memberships don't hold a slot.
+// Owned counts active owner memberships. Joined counts every active membership. For the create-team
+// caps (pre-check and diagnosis). The INSERT guard enforces them (see ACTIVE_MEMBERSHIP_PREDICATE).
 function isActiveMembership() {
   return and(
     eq(teamMembershipTable.isActive, 1),
@@ -128,12 +126,9 @@ export async function createTeam({
   const baseSlug = generateSlug(name);
   const d1 = db.$client;
 
-  // Atomic, race-safe creation, retried on slug collision:
-  //  - The team row inserts only while BOTH caps still hold (conditional INSERT ... SELECT).
-  //  - The owner membership inserts in the same batch, guarded on the team row existing, so a
-  //    partial failure can never leave an ownerless orphan team.
-  //  - A concurrent create can steal the slug between attempts; regenerate a suffixed slug and
-  //    retry rather than hard-failing the loser of the race.
+    // The team row inserts only while both caps hold, and the owner membership inserts in the same
+    // batch, so a failure cannot leave a team with no owner. A concurrent create can take the slug,
+    // so retry with a suffixed slug.
   let teamCreated = false;
   let slug = baseSlug;
 
@@ -231,13 +226,9 @@ interface RenamedTeam {
   stripeCustomerId: string | null;
 }
 
-// The rename itself, minus the team-permission check: an admin acting from the admin panel is
-// authorized by their system role, not by a membership they do not have. Same split, and for the
-// same reason, as `deleteTeamMembership` in `./team-members.ts`.
-//
-// Carries no authorization of its own: only call it behind one.
-// `actingUserId` is the member doing the rename, or null on the admin path, where the acting staff
-// user is in none of the sessions this rename touches.
+// The rename without the team-permission check, for staff in the admin panel, who have no
+// membership. It does not authorize, so call it only behind a check. `actingUserId` is the member
+// who renames, or null for staff.
 export async function applyTeamRename(
   { teamId, name, actingUserId }: { teamId: string; name: string; actingUserId: string | null },
 ): Promise<RenamedTeam> {
@@ -256,10 +247,8 @@ export async function applyTeamRename(
       stripeCustomerId: teamTable.stripeCustomerId,
     });
 
-  // For the member path this is defensive, not the primary path: requireTeamPermission already
-  // rejects an unknown team with FORBIDDEN (no membership row can exist for it), so it only fires
-  // when the team is deleted in the race window. The admin path has no such check ahead of it, so
-  // this is where an unknown team id is refused.
+    // On the member path, `requireTeamPermission` already refuses an unknown team, so this fires
+    // only if the team was deleted meanwhile. The admin path has no such check, so it refuses here.
   if (!renamedTeam) {
     throw new ActionError("NOT_FOUND", { key: "Client.Dashboard.Teams.errorTeamNotFound" });
   }
@@ -285,7 +274,7 @@ export async function applyTeamRename(
   return renamedTeam;
 }
 
-// Renaming deliberately leaves `slug` alone: the slug is the team's URL, and regenerating it
+// A rename does not change `slug`: the slug is the team's URL, and regenerating it
 // would break bookmarks, shared links, and invitation emails already in flight.
 export async function renameTeam(
   { teamId, name }: { teamId: string; name: string },
@@ -354,11 +343,9 @@ export const getUserTeams = cache(async (): Promise<TeamSummary[]> => {
     },
   });
 
-  // Only list teams the user can actually open. The page guard (requireTeamAccess ->
-  // getActiveTeamMembership) 404s inactive/expired memberships, so listing them here would
-  // surface teams that 404 on click. Same predicate, one source of truth.
-  // A team-scoped API key sees only its own team here, so the one listing that enumerates the
-  // owner's memberships cannot hand a team credential the rest of the account's teams.
+    // List only teams the user can open: the page guard returns 404 for inactive or expired
+    // memberships. A team API key sees only its own team, so a team credential cannot list the
+    // owner's other teams.
   const activeTeams = userTeams.filter((membership) =>
     isTeamInAudience(membership.teamId) &&
     isMembershipCurrentlyActive({

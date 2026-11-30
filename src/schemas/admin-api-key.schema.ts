@@ -6,14 +6,9 @@ import {
 import { trimmedString, v } from "@/lib/validation";
 import { apiKeyIdField } from "@/schemas/api-key.schema";
 
-// Admin-only inputs: never typed by a customer, so messages stay inline rather than becoming
-// localized validation keys, matching `admin-users.schema.ts`.
-//
-// `scopes` is deliberately bounded strings rather than a picklist. The internal catalog lives in
-// `@/lib/api/admin-scopes`, which is `server-only`, and this schema is used by the admin panel's
-// client form — picklisting it here would pull the catalog into a client bundle, which is exactly
-// the leak this feature exists to prevent. `createAdminApiKey` refuses anything that is not an
-// internal scope, so the catalog check happens where the catalog is allowed to be.
+// Staff-only inputs, so messages are inline English, as in `admin-users.schema.ts`. `scopes` are
+// bounded strings, not a picklist: the internal catalog is `server-only`, and the client form uses
+// this schema. `createAdminApiKey` refuses any name that is not an internal scope.
 
 /** Generous but finite: the write path decides which of these names actually exist. */
 const MAX_REQUESTED_SCOPES = 32;

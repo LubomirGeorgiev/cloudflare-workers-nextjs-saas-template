@@ -69,10 +69,8 @@ export function resolveMembershipPermissions({
   };
 }
 
-// Cached on positional primitives on purpose: React.cache keys by per-argument identity,
-// so a fresh `{ teamId, userId }` object literal per call would never dedupe. Primitive
-// args make the request-scoped memoization key on (teamId, userId) as intended. The
-// exported wrapper below keeps the named-object public signature.
+// Positional primitive arguments, because React.cache keys by argument identity and a new object
+// per call would never dedupe. The exported wrapper keeps the named-object signature.
 const getActiveTeamMembershipCached = cache(async (
   teamId: string,
   userId: string,

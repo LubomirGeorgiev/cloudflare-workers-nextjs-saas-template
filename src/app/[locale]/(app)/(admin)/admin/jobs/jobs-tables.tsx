@@ -243,7 +243,7 @@ export function D1ScheduledJobsTable({ jobs }: { jobs: ScheduledJobTableRow[] })
               <Badge variant="outline">{jobs.length}</Badge>
             </CardTitle>
             <CardDescription>
-              Jobs persisted because they are outside the Cloudflare Queue delay window.
+              Jobs too far in the future for the queue. A cron job sends them to the queue later.
             </CardDescription>
           </div>
         </div>
@@ -287,7 +287,7 @@ export function CloudflareQueueTable({
               Cloudflare Queue
             </CardTitle>
             <CardDescription>
-              Previewed messages from {queuePreview.queueName}. Preview does not lease or acknowledge messages.
+              Messages in {queuePreview.queueName}. The preview doesn&apos;t change them.
             </CardDescription>
           </div>
           <Badge variant="outline">{messages.length}</Badge>

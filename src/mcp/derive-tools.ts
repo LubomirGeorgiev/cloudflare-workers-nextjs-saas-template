@@ -12,9 +12,8 @@ import {
 } from "@/lib/api/openapi-walk";
 import { MCP_TOOL_OVERRIDES, type McpToolOverride } from "@/mcp/tool-overrides";
 
-// Pure derivation of the MCP tool surface from the generated OpenAPI 3.1 document. Deliberately
-// free of `server-only` and of any runtime import, so the whole mapping is unit-testable and the
-// heavy half (building the document, talking to the API) stays in `src/mcp/index.ts`.
+// Derive the MCP tools from the generated OpenAPI 3.1 document. Keep this free of `server-only`
+// and runtime imports, so unit tests can run it.
 
 /** Argument name a non-object request body rides in, since tool arguments are always an object. */
 export const WRAPPED_BODY_ARGUMENT = "body";
@@ -153,9 +152,8 @@ function collectParameters({
   return { pathParams, queryParams };
 }
 
-// One flat argument object cannot carry two fields of the same name, and dropping either half
-// would send a request missing what the agent supplied. Refuse to derive instead, loudly enough
-// that a fork sees it in its test run rather than as truncated tool calls in production.
+// One flat argument object cannot hold two fields with the same name. Throw, so a fork sees the
+// problem in its tests and not in production.
 function collisionError({
   operationId,
   names,
@@ -167,9 +165,9 @@ function collisionError({
 }): Error {
   return new Error(
     `MCP tool derivation failed for operation "${operationId}": argument name(s) ` +
-      `${names.map((name) => `"${name}"`).join(", ")} are claimed by both a path or query ` +
-      `parameter and the request body, and one flat argument object cannot address both. ${fix} ` +
-      "Alternatively, spread `hiddenFromMcp()` into the operation to keep it out of the tool surface.",
+      `${names.map((name) => `"${name}"`).join(", ")} exist both as a path or query parameter ` +
+      `and in the request body. One flat argument object cannot hold both. ${fix} ` +
+      "Or spread `hiddenFromMcp()` into the operation to hide it from MCP.",
   );
 }
 
@@ -193,7 +191,7 @@ function collectBody({
       throw collisionError({
         operationId,
         names: [WRAPPED_BODY_ARGUMENT],
-        fix: `A non-object request body rides in the reserved "${WRAPPED_BODY_ARGUMENT}" argument; rename the parameter.`,
+        fix: `A non-object request body uses the reserved "${WRAPPED_BODY_ARGUMENT}" argument. Rename the parameter.`,
       });
     }
 
@@ -226,8 +224,7 @@ function collectBody({
   return { bodyParams, wrapsBody: false };
 }
 
-// Path parameters, query parameters, and the request body become one flat argument object: agents
-// call a tool with a single JSON payload, not with three separately-addressed request parts.
+// Merge path parameters, query parameters, and the body into one flat argument object.
 function buildInputShape({
   operation,
   operationId,
@@ -239,9 +236,8 @@ function buildInputShape({
   const { pathParams, queryParams } = collectParameters({ operation, into: accumulator });
   const { bodyParams, wrapsBody } = collectBody({ operation, operationId, into: accumulator });
 
-  // Closed at the top level so an agent that sends an argument the operation does not accept is
-  // told so, rather than having it silently dropped. Nested body schemas stay as the document
-  // publishes them.
+  // Closed at the top level, so an unknown argument fails instead of being dropped. Nested body
+  // schemas stay as the document has them.
   return {
     inputSchema: {
       type: "object",
@@ -279,9 +275,8 @@ interface DeriveMcpToolsOptions {
 }
 
 /**
- * One tool per documented operation. `operationId` is the tool name (the OpenAPI document already
- * guarantees it exists and is unique), and operations hidden by `x-mcp: false` or by an override
- * never reach an agent at all.
+ * One tool per documented operation, named by its `operationId`. Operations hidden by
+ * `x-mcp: false` or by an override are left out.
  */
 export function deriveMcpTools({
   document,
@@ -296,17 +291,12 @@ export function deriveMcpTools({
   return tools.sort((left, right) => left.name.localeCompare(right.name));
 }
 
-// Keyed on the document object, which the generated module memoizes per isolate: a page that
-// renders per request derives the tool surface once, not once per render.
+// Keyed on the document object, which is memoized per isolate, so each page render reuses it.
 const toolNamesByDocument = new WeakMap<object, ReadonlyMap<string, string>>();
 
 /**
- * operationId -> advertised tool name, for readers that only label operations. Uses the template's
- * own override map, so a renamed or hidden tool is reflected exactly as an agent sees it.
- *
- * Deliberately not `deriveMcpTools`: the docs page needs a label, not a tool, and would otherwise
- * pay for parameter walking, body flattening, JSON-Schema building, and collision checks it throws
- * away. Only the two rules that decide whether a name exists and what it is are applied here.
+ * operationId -> tool name, after overrides, for the docs page. It applies only the hide and
+ * rename rules, so it skips the slow work of `deriveMcpTools`.
  */
 export function mcpToolNameByOperationId(
   document: DeriveMcpToolsOptions["document"],

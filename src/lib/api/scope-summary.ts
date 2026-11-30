@@ -20,9 +20,8 @@ interface ApiScopeSummary {
 const READ_ACTION = "read";
 
 /**
- * The one-line reading of a scope list: how much of the catalog it covers, whether it can change
- * anything, and which resources it touches. Catalog order keeps the same grant reading the same
- * on every credential, and a scope outside the catalog still counts rather than being dropped.
+ * Summarize a scope list: catalog coverage, read-only or not, and the resources it touches.
+ * Sort in catalog order so the same grant reads the same on every credential.
  */
 export function summarizeApiScopes({
   scopes,
@@ -33,9 +32,8 @@ export function summarizeApiScopes({
 }): ApiScopeSummary {
   const catalog = scopesForAudience({ scopes: API_SCOPE_NAMES, teamId: teamId ?? null });
 
-  // A catalog scope the audience may not hold grants nothing, because the audience guard refuses
-  // it whatever the grant says. So the whole summary reads the usable scopes, not the stored ones.
-  // A scope outside the catalog still counts.
+  // A catalog scope that the audience cannot hold grants nothing, so leave it out of the summary.
+  // Keep scopes that are not in the catalog.
   const granted = new Set(
     scopes.filter((scope) => !isApiScope(scope) || catalog.includes(scope)),
   );

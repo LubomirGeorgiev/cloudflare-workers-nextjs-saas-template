@@ -10,8 +10,8 @@ import { deleteApiKeyCache } from "@/utils/kv-api-key";
 import { mapInBatches } from "@/utils/map-in-batches";
 
 /**
- * The one path that deletes API keys: an owner revoke, a ban, a role demotion, and the retention
- * sweep all run this. It carries no guard of its own, so only call it behind one.
+ * Deletes API keys for an owner revoke, a ban, a role demotion, and the retention sweep. It checks
+ * no access, so call it only after an access check.
  */
 
 /** D1 caps bound parameters at SQLite's 100 per statement, and one key id costs one. */
@@ -21,17 +21,9 @@ const DELETE_ID_CHUNK_SIZE = 50;
 const CACHE_PURGE_BATCH_SIZE = 25;
 
 /**
- * Delete the named keys and drop their KV snapshots, chunk by chunk.
- *
- * Each chunk is stamped `revokedAt`, then deleted, then its snapshots are dropped. Stamp first
- * because a chunk the DELETE cannot take is then already dead, so the retention sweep — which
- * collects only revoked or expired rows — still comes back for it instead of leaving it live.
- *
- * Every chunk is attempted even after one throws, and the first failure is rethrown once the rest
- * are done. Snapshots follow the rows, because the row is what names the snapshot.
- *
- * Returns the number of rows that actually left D1, so a caller reporting a count to staff never
- * claims a chunk that failed.
+ * Per chunk: set `revokedAt`, delete the rows, then drop the KV snapshots. Set `revokedAt` first,
+ * so the retention sweep still finds a chunk whose DELETE fails. Runs every chunk, rethrows the
+ * first error, and returns the number of rows deleted.
  */
 export async function deleteApiKeysByIds({
   ids,
@@ -39,8 +31,8 @@ export async function deleteApiKeysByIds({
 }: {
   ids: readonly string[];
   /**
-   * Delete a key only while it is dead at this instant. Re-states inside both statements the rule
-   * the retention sweep's own SELECT applied, so a key that came back to life survives.
+   * Delete a key only if it is dead now. Both statements check this again, so a key that became
+   * live after the sweep's SELECT is kept.
    */
   onlyDeadAt?: Date | undefined;
 }): Promise<number> {

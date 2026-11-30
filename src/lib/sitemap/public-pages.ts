@@ -19,11 +19,9 @@ import { CMS_NAVIGATION_NODE_TYPES } from "@/types/cms-navigation";
 import { getValidDateOrNow } from "@/utils/cms-entry-dates";
 
 /**
- * The one enumeration of the public pages this install serves: the static routes, the docs app
- * routes, the blog listings and facets, the published CMS entries, and the docs navigation pages.
- *
- * `src/app/build-sitemap.ts` turns these into sitemap rows and the admin edge-HTML purge turns them
- * into cache keys, so neither has to parse the other's output back into pathnames.
+ * The list of public pages this install serves: static routes, docs app routes, blog listings and
+ * facets, published CMS entries, and docs navigation pages. The sitemap and the admin edge-HTML
+ * purge both read it.
  */
 
 type PublicPageChangeFrequency =

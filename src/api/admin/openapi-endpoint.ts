@@ -8,17 +8,15 @@ import { actionErrorToProblem, toProblemResponse } from "@/lib/api/errors";
 import { principalFromBearerProps } from "@/lib/oauth/bearer-props";
 import { getSessionFromRequestCookies } from "@/utils/auth";
 
-// Two doors for `ADMIN_API_OPENAPI_PATH`: the OAuth provider refuses a cookie-only request before
-// any handler runs, so `worker-entrypoint.ts` calls the cookie door on that 401 and the bearer door
-// from inside the funnel. Not a Hono route, so the route-table audit stays absolute. Unadvertised.
+// Two entry points for `ADMIN_API_OPENAPI_PATH`. The OAuth provider returns 401 for a cookie-only
+// request, so `worker-entrypoint.ts` calls the cookie handler on that 401 and the bearer handler
+// otherwise. This is not a Hono route, so the route-table audit has no exceptions.
 
-const MISSING_CREDENTIAL =
-  "The internal API document requires an authenticated administrator.";
-const NOT_ADMIN =
-  "This session is not authorized for administrative operations.";
+const MISSING_CREDENTIAL = "The internal API document requires an authenticated administrator.";
+const NOT_ADMIN = "This session is not an administrator session.";
 
-// Every refusal carries the document's own cache directive: a refusal is decided per credential
-// too, so no cache may serve one to a later request that would have been answered differently.
+// Errors use the document's cache directive too. They depend on the credential, so no cache may
+// store them.
 function refuse({ request, error }: { error: unknown; request: Request }): Response {
   const problem = actionErrorToProblem({ error, request });
 
@@ -28,15 +26,14 @@ function refuse({ request, error }: { error: unknown; request: Request }): Respo
 }
 
 /**
- * The refusal for a method that never serves the document. It replaces the provider's own 401,
- * which carries a `WWW-Authenticate` challenge naming this path — the endpoint stays unadvertised
- * on every method, not only on the two that read it.
+ * The error for a method that never serves the document. It replaces the provider's 401, whose
+ * `WWW-Authenticate` challenge names this path, so no method reveals the endpoint.
  */
 export function adminOpenApiRefusalResponse(request: Request): Response {
   return refuse({ request, error: new ActionError("NOT_AUTHORIZED", MISSING_CREDENTIAL) });
 }
 
-/** Cookie door. `isLiveAdmin` re-reads D1 so a demotion ends readability now, not when the snapshot lapses. */
+/** Cookie handler. `isLiveAdmin` reads D1, so a demoted admin loses access at once. */
 export async function adminOpenApiCookieResponse(request: Request): Promise<Response> {
   const session = await getSessionFromRequestCookies(request);
 

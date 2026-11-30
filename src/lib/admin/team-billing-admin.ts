@@ -13,11 +13,8 @@ import {
   settleRecordedSubscription,
 } from "@/utils/team-subscription";
 
-// The one staff-facing cancellation. The ban path and the admin team page both call it, so the
-// Stripe parameters, the local reconcile, and the "nothing to cancel" case are decided once.
-//
-// Deliberately *not* self-authenticating, like the rest of `src/lib/admin/`: the panel authorizes
-// with `requireAdmin` and the internal API with `assertAdminPrincipal`.
+// The staff cancellation. The ban path and the admin team page both call it. It does not
+// authorize: the panel uses `requireAdmin` and the internal API uses `assertAdminPrincipal`.
 
 /** Stripe's marker for a subscription it no longer knows; the same code `settleRecordedSubscription` treats as done. */
 const STRIPE_MISSING_RESOURCE_CODE = "resource_missing";
@@ -127,14 +124,9 @@ interface AdminCancelResult {
 }
 
 /**
- * Cancel a team's subscription immediately, as staff rather than as a member.
- *
- * Idempotent: a subscription Stripe no longer knows counts as cancelled, so the retry job can
- * run twice without failing. `reconcileTeamFromSubscription` is idempotent too, which is why the
- * `customer.subscription.deleted` webhook arriving afterwards is harmless.
- *
- * It never refunds. Cancelling is not refunding — staff who decide a ban was wrong issue the
- * refund by hand in the Stripe dashboard.
+ * Cancel a team's subscription at once, as staff. Idempotent: a subscription that Stripe no longer
+ * knows counts as cancelled, so the retry job can run twice. It does not refund. Staff refund by
+ * hand in the Stripe dashboard.
  */
 export async function cancelTeamSubscriptionAsAdmin({
   teamId,

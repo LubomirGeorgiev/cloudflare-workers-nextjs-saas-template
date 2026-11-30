@@ -112,9 +112,8 @@ export function LimitOverridesForm({
               <div className="space-y-1 leading-none">
                 <FormLabel>Hide from the customer</FormLabel>
                 <FormDescription>
-                  The customer billing page shows no &quot;Custom limits&quot; card, so nothing tells the
-                  customer that staff set these limits. The limits still apply: the limit errors keep
-                  the effective values. It is not saved with no override.
+                  Hides the &quot;Custom limits&quot; card on the customer&apos;s billing page. The limits
+                  still apply. Needs at least one override.
                 </FormDescription>
               </div>
             </FormItem>
@@ -123,7 +122,7 @@ export function LimitOverridesForm({
 
         <ReasonField
           placeholder="Deal 1234: 25 seats, signed 2026-11-10"
-          description="Written to the audit log with the change. Nothing changes until you save."
+          description="Nothing changes until you save. Each save goes to the audit log."
         />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" size="sm" disabled={isExecuting}>
@@ -218,8 +217,8 @@ function suspendedNote({
   }
 
   return suspended.appliedOverrides[limitKey] === undefined
-    ? "Suspended: the Free value applies."
-    : "Applies now: it is below the Free value."
+    ? "Not applied. The team gets the Free limit."
+    : "Applies now because it's below the Free limit."
 }
 
 function formatCount(value: string): string {

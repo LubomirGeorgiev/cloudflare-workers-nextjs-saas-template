@@ -15,7 +15,7 @@ export interface ApiKeyBearerProps {
 
 /**
  * Stamped at consent (`completeAuthorization`) and re-stamped per access token by the token
- * exchange callback. Deliberately minimal — permissions come from a user/team snapshot cached in
+ * exchange callback. Keep it minimal: permissions come from a user/team snapshot cached in
  * KV under a TTL and purged on session refresh or revocation, never from the grant itself.
  */
 export interface OAuthBearerProps {

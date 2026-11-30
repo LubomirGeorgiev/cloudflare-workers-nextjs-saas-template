@@ -44,7 +44,7 @@ export async function getUserFromDB(userId: string) {
   });
 }
 
-// Deliberately uncached and one query: `createSessionUnlessBanned` calls this after its session
+// Not cached, and one query: `createSessionUnlessBanned` calls this after its session
 // write, to see a ban, a hash change, or a passkey removal that an earlier read is too old to carry.
 export async function getSessionRecheckState({
   userId,

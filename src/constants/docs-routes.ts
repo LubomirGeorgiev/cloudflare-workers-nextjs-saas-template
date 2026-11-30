@@ -9,12 +9,9 @@ import {
 import type { TranslatorNamespace } from "@/i18n/translator";
 
 // ---------------------------------------------------------------------------
-// The docs entries that are app routes rather than CMS documents, so they can never come from the
-// navigation tree. The sidebar chrome, the mobile nav, the sitemap, and llms.txt all read this one
-// list. Data only — icons live with the (client) renderer, prose with each machine surface.
-//
-// Order encodes reference → guides → machine endpoint: the CMS tree renders above this list, so
-// these are what a reader reaches after the guides, ending with the surfaces only agents open.
+// The docs pages that are app routes, not CMS documents. The sidebar, the mobile nav, the sitemap,
+// and llms.txt read this list. The order is reference, guides, then machine endpoints, because the
+// CMS tree renders above it.
 // ---------------------------------------------------------------------------
 
 const DOCS_ROUTE_IDS = {

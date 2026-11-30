@@ -3,14 +3,9 @@ import type { OpenAPIV3_1 } from "openapi-types";
 import { ADMIN_API_BASE_PATH, API_VERSION, SITE_NAME, SITE_URL } from "@/constants";
 import type { AdminScope } from "@/lib/api/admin-scopes";
 
-// Static half of the *internal* OpenAPI document, mirroring `src/api/openapi-document.ts` for the
-// public one. Kept separate rather than parameterized: the two documents must not be able to grow
-// a shared code path that could publish an admin path or an `admin:*` scope into the public bytes.
-//
-// The bearer scheme covers both credential kinds, which is why there is no separate `oauth2` entry:
-// the public document's OAuth flow publishes `API_SCOPE_NAMES` as its scope map, and an internal
-// scope is deliberately absent from that list. These endpoints advertise their own scopes through
-// their RFC 9728 metadata instead — see `worker-entrypoint.ts`.
+// Static parts of the internal OpenAPI document. Keep it apart from `src/api/openapi-document.ts`,
+// so no shared code path can publish an admin path or scope in the public document. No `oauth2`
+// entry: admin scopes are published in RFC 9728 metadata (see `worker-entrypoint.ts`).
 
 // File-local: both readers of the name are below, and it is not part of any public contract.
 const ADMIN_SECURITY_SCHEME_BEARER = "adminApiKey";
@@ -33,13 +28,12 @@ export function buildAdminApiInfo(): OpenAPIV3_1.InfoObject {
     title: `${SITE_NAME} internal admin API`,
     version: API_VERSION,
     description:
-      `Internal administrative API for ${SITE_NAME}. Not part of the public API contract: it is ` +
-      "absent from the published OpenAPI document, the API catalog, and llms.txt. Authenticate " +
-      "either with an API key minted in the admin panel, or with an OAuth access token — the " +
-      "authorization server issues an `admin:*` scope only to a live admin consenting to a " +
-      "verified client. Every request re-checks that the account behind the credential still holds " +
-      "the admin role, so revoking that role revokes its power at once. Errors are RFC 9457 " +
-      "problem documents whose `code` member is a stable, untranslated identifier.",
+      `Internal admin API for ${SITE_NAME}. It is not part of the public API, and the public ` +
+      "OpenAPI document, API catalog, and llms.txt do not list it. Authenticate with an API key " +
+      "created in the admin panel, or with an OAuth access token. Only an admin who approves a " +
+      "verified client gets an `admin:*` scope. Each request checks that the account is still an " +
+      "admin, so a removed admin role stops access at once. Errors are RFC 9457 problem " +
+      "documents with a stable `code`.",
   };
 }
 
@@ -54,9 +48,9 @@ export function buildAdminSecuritySchemes(): Record<string, OpenAPIV3_1.Security
       type: "http",
       scheme: "bearer",
       description:
-        "An API key created in the admin panel with an internal scope, or an OAuth access token " +
-        "carrying one, sent as `Authorization: Bearer <credential>`. Account settings can grant " +
-        "neither; an OAuth grant requires a live admin consenting to a verified client.",
+        "An API key with an internal scope from the admin panel, or an OAuth access token with " +
+        "an internal scope. Send it as `Authorization: Bearer <credential>`. Account settings " +
+        "cannot create either. Only an admin who approves a verified client gets the OAuth grant.",
     },
   };
 }

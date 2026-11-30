@@ -23,8 +23,7 @@ import type { SessionWithMeta } from "@/types";
 import type { KVSession } from "@/utils/kv-session";
 import { requireVerifiedEmail } from "@/utils/auth";
 
-// Typed against the documented schema: a field renamed on one side without the other is a
-// compile error, not a wrong public document that still passes CI.
+// Typed against the documented schema, so a field mismatch fails to compile.
 function toMeDto(user: KVSession["user"]): v.InferOutput<typeof meSchema> {
   return {
     id: user.id,
@@ -40,8 +39,8 @@ function toMeDto(user: KVSession["user"]): v.InferOutput<typeof meSchema> {
   };
 }
 
-// Deliberately narrow: enough to recognize a device in a list, nothing that would help an
-// attacker fingerprint one. The raw user-agent and IP stay server-side.
+// Enough to recognize a device, not enough to fingerprint it. The raw user-agent and IP stay on
+// the server.
 function toSessionDto(session: SessionWithMeta): v.InferOutput<typeof sessionSchema> {
   return {
     id: session.id,
@@ -67,7 +66,7 @@ export const meRoutes = new Hono<ApiEnv>()
       description:
         "Returns the profile of the account the credential belongs to: id, email, name, role, " +
         "avatar, preferred locale, and verification/creation timestamps. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "A team API key cannot call this account-level operation (403).",
       scope: "profile:read",
       audience: "account",
       responses: {
@@ -87,9 +86,9 @@ export const meRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.account],
       summary: "Update the authenticated account",
       description:
-        "Updates the first and last name of the authenticated account. Both fields are required; " +
-        "the response is the account as it stands after the update. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Updates the first and last name of the authenticated account. Both fields are required. " +
+        "Returns the updated account. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "profile:write",
       audience: "account",
       responses: {
@@ -112,9 +111,10 @@ export const meRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.account],
       summary: "List sign-in sessions",
       description:
-        "Lists the account's active browser/app sign-in sessions, newest first, with the device " +
-        "and location recorded at sign-in. `isCurrentSession` is false for every bearer credential. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Lists the account's active browser and app sign-in sessions, newest first, with the " +
+        "device and location from sign-in. `isCurrentSession` is always false for a bearer " +
+        "credential. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "profile:read",
       audience: "account",
       responses: {
@@ -134,9 +134,9 @@ export const meRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.account],
       summary: "Revoke a sign-in session",
       description:
-        "Signs the account out of one session. Revocation is scoped to the caller's own sessions, " +
-        "so an unknown session id is a no-op rather than an error. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Signs the account out of one session. An unknown session id returns success and " +
+        "changes nothing. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "profile:write",
       audience: "account",
       responses: {

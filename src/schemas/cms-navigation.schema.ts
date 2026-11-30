@@ -22,11 +22,9 @@ import { cmsNavigationNodeTypeTuple } from "@/types/cms-navigation";
 
 const navigationTitleField = trimmedString({ min: 1, max: CMS_NAVIGATION_TITLE_MAX_LENGTH });
 
-// An Iconify key, `{prefix}:{name}`. The client sends the key and never the SVG body: the server
-// is the only writer of `iconBody`, so this pattern is what bounds what a save can ask us to fetch.
-// Length before pattern, and `abortPipeEarly`, so the regex never runs on an unbounded string.
-// The prefix check pins the licensed catalog here, where the admin reads the message, instead of
-// letting `parseIconKey` refuse it a layer down as a bare NOT_FOUND.
+// An Iconify key, `{prefix}:{name}`. Only the server writes `iconBody`, so this pattern limits what
+// a save can make the server fetch. Check the length first, with `abortPipeEarly`, so the regex sees
+// a bounded string. Check the prefix here, so the admin sees the message, not a NOT_FOUND.
 const cmsIconKeyField = v.config(
   v.pipe(
     requiredString(),

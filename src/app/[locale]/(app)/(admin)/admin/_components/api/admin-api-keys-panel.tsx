@@ -15,12 +15,8 @@ import { Button } from "@/components/ui/button";
 import type { ScopeOption } from "@/components/api-keys/scope-picker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-// Staff tooling: literal English copy, per the admin subtree's convention. The controls themselves
-// are the shared ones from `src/components/api-keys/`, so an internal key is created and revoked
-// through the same UI as any other.
-//
-// Scope options arrive as props because `@/lib/api/admin-scopes` is `server-only` — importing it
-// here would put the internal catalog into a client bundle, which is what this feature prevents.
+// Scope options come in as props because `@/lib/api/admin-scopes` is `server-only`. An import here
+// would put the internal scope catalog in a client bundle.
 
 interface AdminApiKeyRow {
   id: string;
@@ -65,10 +61,9 @@ export function AdminApiKeysPanel({
         <div className="space-y-1.5">
           <CardTitle>Internal keys</CardTitle>
           <CardDescription>
-            Keys on your own account that carry an internal scope. They are deliberately absent from
-            your account settings and from the public API&apos;s key listing, so this is the only
-            place you can see or revoke them. Demoting a user revokes theirs automatically. An agent
-            signed in through OAuth is a grant, not a key — those are in the card below.
+            Keys on your account with an internal scope. You can only see or revoke them here.
+            Demoting a user revokes their internal keys. Agents that signed in through OAuth are in
+            the card below.
           </CardDescription>
         </div>
         <CreateAdminApiKeyDialog scopeOptions={scopeOptions} endpoints={endpoints} />
@@ -127,7 +122,7 @@ function InternalKeyRow({
           triggerLabel="Revoke"
           pendingLabel="Revoking…"
           title="Revoke this internal key?"
-          description="Any agent using it stops working immediately. This cannot be undone."
+          description="Any agent that uses this key stops working. You can't undo this."
           confirmLabel="Revoke"
           onConfirm={onRevoke}
         />

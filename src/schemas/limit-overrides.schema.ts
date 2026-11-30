@@ -110,7 +110,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * The one rule for a team with no paid access: an override stays only where it is below the Free
- * value, because staff set that restriction on purpose. Every raise goes.
+ * value, because staff set that restriction intentionally. Every raise is removed.
  */
 export function limitOverridesWithoutPaidAccess({
   overrides,

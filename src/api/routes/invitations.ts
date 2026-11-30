@@ -50,11 +50,11 @@ export const invitationRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.invitations],
       summary: "List the roles a team can assign",
       description:
-        "Lists every role id accepted by createTeamInvitation, with the permissions each one " +
-        "grants. System roles (`owner`, `member`, `guest`) exist on every team and are passed " +
-        "with `isSystemRole: true`; roles the team defined itself are passed with " +
-        "`isSystemRole: false`. `isAssignable` is false for roles an invitation cannot grant, " +
-        "such as `owner`. Requires the `access_dashboard` permission.",
+        "Lists the role ids that createTeamInvitation accepts, with the permissions of each role. " +
+        "System roles (`owner`, `member`, `guest`) exist on every team: pass them with " +
+        "`isSystemRole: true`. Pass a custom role of the team with `isSystemRole: false`. " +
+        "`isAssignable` is false for roles that an invitation cannot give, such as `owner`. " +
+        "Requires the `access_dashboard` permission.",
       scope: "members:read",
       audience: "team",
       responses: {
@@ -74,8 +74,8 @@ export const invitationRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.invitations],
       summary: "List pending team invitations",
       description:
-        "Lists invitations that have not been accepted and have not expired. Requires the " +
-        "`invite_members` permission; callers without it receive an empty list, never invitee emails.",
+        "Lists invitations that are not accepted and not expired. Callers without the " +
+        "`invite_members` permission get an empty list, with no invitee emails.",
       scope: "members:read",
       audience: "team",
       responses: {
@@ -99,14 +99,15 @@ export const invitationRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.invitations],
       summary: "Invite someone to a team",
       description:
-        "Sends an invitation email for a team seat. `roleId` is optional and defaults to " +
-        `\`${DEFAULT_INVITATION_ROLE_ID}\`; call listTeamRoles for the other ids this team accepts, ` +
-        "and pass `isSystemRole: false` alongside a role the team defined itself. Requires the " +
-        "`invite_members` permission and a free seat on the team's plan — inviting past the seat " +
-        `limit answers ${PROBLEM_BY_CODE.PRECONDITION_FAILED.status} \`PRECONDITION_FAILED\`, and the ` +
-        "response detail names the limit. The response is the same `{ success: true }` whether the " +
-        "address already has an account or is already a member, so it carries no invitation id; " +
-        "call listTeamInvitations for the id.",
+        "Sends an invitation email for a team seat. Requires the `invite_members` permission " +
+        `and a free seat for a new invitation. Inviting an address with a pending invitation ` +
+        `sends that invitation again and needs no free seat. \`roleId\` is optional and defaults ` +
+        `to \`${DEFAULT_INVITATION_ROLE_ID}\`. ` +
+        "Call listTeamRoles for the other role ids, and pass `isSystemRole: false` with a custom " +
+        `role. When all seats are taken, returns ${PROBLEM_BY_CODE.PRECONDITION_FAILED.status} ` +
+        "`PRECONDITION_FAILED`, and the detail names the limit. Returns `{ success: true }` with " +
+        "no invitation id. The response is the same when the address already has an account or " +
+        "is already a member. Call listTeamInvitations for the id.",
       scope: "invites:write",
       audience: "team",
       responses: {
@@ -132,8 +133,8 @@ export const invitationRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.invitations],
       summary: "Revoke a pending invitation",
       description:
-        "Deletes a pending invitation so its link stops working. Requires the `invite_members` " +
-        "permission. An already accepted or unknown invitation answers 404.",
+        "Deletes a pending invitation, and its link stops working. Requires the " +
+        "`invite_members` permission. An accepted or unknown invitation returns 404.",
       scope: "invites:write",
       audience: "team",
       responses: {

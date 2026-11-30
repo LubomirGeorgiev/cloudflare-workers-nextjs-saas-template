@@ -22,8 +22,7 @@ type OAuthAppResponse = v.InferOutput<typeof adminOAuthAppSchema>;
 
 type OAuthApp = NonNullable<Awaited<ReturnType<typeof setOAuthAppVerified>>>;
 
-// `verifiedAt` is the stored fact; `isVerified` is the decision every caller actually reads, so
-// both are published rather than making a client re-derive one from the other.
+// Return both `verifiedAt` and `isVerified`, so clients do not have to derive one from the other.
 function toOAuthAppResponse(app: OAuthApp): OAuthAppResponse {
   return {
     clientId: app.clientId,
@@ -44,9 +43,9 @@ export const adminOAuthAppRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.oauthApps],
       summary: "List registered OAuth apps",
       description:
-        "Lists every OAuth client registered against this deployment, newest first, including " +
-        "self-registered DCR clients. `isVerified` decides the consent scope tier a client may " +
-        "request: unverified clients are clamped to a reduced set of scopes.",
+        "Lists every registered OAuth client, newest first, including self-registered (DCR) " +
+        "clients. Unverified clients (`isVerified: false`) can request only a smaller set of " +
+        "scopes.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "A page of OAuth apps.", schema: adminOAuthAppListSchema }),
@@ -73,10 +72,10 @@ export const adminOAuthAppRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.oauthApps],
       summary: "Verify or unverify an OAuth app",
       description:
-        "Marks a registered OAuth client as verified or removes that mark. Verifying lifts the " +
-        "anti-phishing scope ceiling applied to self-registered clients, and opts an expiring DCR " +
-        "registration into renewal. Unverifying re-applies the ceiling to future consent requests; " +
-        "it does not revoke grants a user has already approved.",
+        "Marks a registered OAuth client as verified or unverified, and returns the client. A " +
+        "verified client can request every public scope, and `admin:*` scopes when an admin " +
+        "approves it. Its DCR registration renews instead of expiring. Unverifying limits the scopes of future consent requests. It does not revoke " +
+        "grants that users already approved.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({ description: "The updated OAuth app.", schema: adminOAuthAppSchema }),
@@ -88,8 +87,7 @@ export const adminOAuthAppRoutes = new Hono<ApiEnv>()
       const { clientId } = c.req.valid("param");
       const { isVerified } = c.req.valid("json");
 
-      // The UPDATE reports whether the row existed, so an unknown client answers 404 rather than a
-      // silently-successful no-op, and one round trip serves both the check and the response.
+      // The UPDATE returns null for an unknown client, so it gets 404 without a second query.
       const app = await setOAuthAppVerified({ clientId, isVerified });
       if (!app) {
         throw new ActionError("NOT_FOUND", "OAuth app not found");

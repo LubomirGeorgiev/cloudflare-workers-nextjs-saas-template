@@ -1,11 +1,7 @@
-// One rejected value in an RFC 9457 problem document, derived from the *shape* of the failure and
-// never from an i18n catalog key: message copy has to stay free to change, and a public contract
-// does not. `in` + `pointer` locate the value; `code` + `params` say what was wrong with it.
+// One rejected value in an RFC 9457 problem document. It comes from the shape of the failure, not
+// from an i18n key, because copy changes and a public contract does not.
 
-/**
- * The whole published vocabulary. A code here is public contract — renaming one breaks every
- * client branching on it, the same discipline `operationId`s and scope names are held to.
- */
+/** Public contract. Do not rename a code: clients branch on it. */
 export const FIELD_ERROR_CODES = [
   "required",
   "invalid_type",
@@ -37,12 +33,12 @@ const LOCATION_BY_TARGET: Record<string, FieldErrorLocation> = {
   cookie: "cookie",
 };
 
-// Valibot reports an absent object key on the *object* schema rather than the entry's, so the
-// received value — not the issue type — is what tells a missing value from a wrong-typed one.
+// Valibot reports a missing key on the object schema, not on the entry. Use the received value to
+// tell a missing value from a wrong type.
 const UNDEFINED_RECEIVED = "undefined";
 
-// Schema types that reject a value for not being one of the permitted ones rather than for being
-// the wrong type. Everything else of `kind: "schema"` is a type mismatch.
+// Schema types that reject a value that is not one of the allowed values. Every other
+// `kind: "schema"` issue is a type mismatch.
 const VALUE_SCHEMA_TYPES = new Set(["picklist", "literal", "enum", "union", "variant"]);
 
 // Validation types that constrain a value's format; the type name doubles as the format name.
@@ -141,8 +137,8 @@ function toCodeAndParams(issue: ValidationIssue): Pick<ProblemFieldError, "code"
 
   const bounds = boundParams(issue);
 
-  // A bounded validation without a numeric requirement, and every custom `check`, degrade to the
-  // generic refusal rather than inventing a code no client could have been told about.
+  // A bounded validation without a numeric requirement, and each custom `check`, use the generic
+  // code. Do not invent a code that clients do not know.
   return bounds ? { code: type as FieldErrorCode, params: bounds } : { code: "invalid_value" };
 }
 

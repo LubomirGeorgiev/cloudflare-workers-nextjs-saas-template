@@ -117,11 +117,6 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
       { key: "roadmap.item2", listItem: true },
       { key: "roadmap.item3", listItem: true },
       { key: "roadmap.item4", listItem: true },
-      { key: "roadmap.item5", listItem: true },
-      { key: "roadmap.item6", listItem: true },
-      { key: "roadmap.item7", listItem: true },
-      { key: "roadmap.item8", listItem: true },
-      { key: "roadmap.item9", listItem: true },
     ],
   },
   {

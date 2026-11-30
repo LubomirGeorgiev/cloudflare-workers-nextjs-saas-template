@@ -34,19 +34,9 @@ import { chunk } from "@/utils/chunk";
 import { mapInBatches } from "@/utils/map-in-batches";
 
 /**
- * Delete every API key that is revoked or past its own expiry.
- *
- * No grace period: the key is refused at authentication from the instant it dies, and no surface
- * has ever shown a dead row, so the row is unreachable data from that same instant. `isDeadApiKey`
- * is the exact complement of the rule those surfaces filter by, so nothing falls between them.
- *
- * The candidate select is bounded and `deleteApiKeysByIds` re-states the predicate in the DELETE,
- * so a key that came back to life between the two statements would survive. Nothing can currently
- * do that; D1 has no transactions, and the guard costs nothing.
- *
- * The helper also drops each deleted key's KV snapshot. Nothing else clears the snapshot of a key
- * that merely reached its expiry — `isUsableSnapshot` refuses it and lets the TTL collect it — and
- * `purgeUserApiKeyCache` reads hashes back from D1, so a deleted row is a hash it can no longer name.
+ * Delete every API key that is revoked or expired. Authentication already refuses them, so there
+ * is no grace period. The DELETE repeats the predicate because D1 has no transactions. The helper
+ * also drops each key's KV snapshot, which nothing can find after the row is gone.
  */
 export async function purgeExpiredApiKeys(now = new Date()): Promise<number> {
   const candidates = await getDB()
@@ -59,13 +49,8 @@ export async function purgeExpiredApiKeys(now = new Date()): Promise<number> {
 }
 
 /**
- * Delete invitations that expired without anybody accepting them.
- *
- * Expiry alone is the whole test, for the same reason a dead key needs no grace period: the token
- * is already refused, the row is already invisible, and the seat-cap count already skips it.
- *
- * An accepted invitation is deliberately never touched. It is not a spent credential but the record
- * of a join, so it stays for as long as the team does.
+ * Delete invitations that expired without acceptance. They are already refused and hidden.
+ * Keep accepted invitations: each one records a join and stays as long as the team.
  */
 export async function purgeExpiredTeamInvitations(now = new Date()): Promise<number> {
   const db = getDB();
@@ -101,13 +86,8 @@ export async function purgeExpiredTeamInvitations(now = new Date()): Promise<num
 }
 
 /**
- * Cut every entry whose version history is over the cap back down to it.
- *
- * `pruneCmsEntryVersions` runs on the write path only, so the cap is enforced per save. An entry
- * that passed the cap and was then never edited again keeps every row it holds, and a version row
- * carries a full copy of the entry body — so the backlog is real storage nothing else reclaims.
- *
- * The same prune the write path calls, so the two agree on which rows survive by construction.
+ * Prune every entry whose version history is over the cap. The write path prunes only on save, so
+ * an entry that is not edited again keeps its old rows. This uses the same prune as the write path.
  */
 export async function purgeExcessCmsEntryVersions(): Promise<number> {
   const backlogged = await getDB()
@@ -241,23 +221,9 @@ async function deleteOrphansWithinBudget({
 }
 
 /**
- * Delete R2 objects that no `cms_media` row points at.
- *
- * `upload-image.action.ts` puts the object before it inserts the row, and D1 has no transactions,
- * so a failure between the two leaves a file nothing references — unreachable through the app and
- * billable forever. Nothing else ever finds it, because the row was the only thing that named it.
- *
- * Two bounds make this safe to run unattended. Only the CMS image prefix is listed, so an object
- * this bucket gains for another purpose is never a candidate. And an object younger than
- * `R2_ORPHAN_MIN_AGE_HOURS` is never touched, so an upload still between its two writes survives.
- *
- * The walk is resumable: a run stops at `R2_ORPHAN_MAX_PAGES_PER_RUN` pages or
- * `R2_ORPHAN_MAX_DELETES_PER_RUN` deletes, whichever comes first, and parks its list cursor in KV
- * so the next run continues from there rather than re-walking the head of the bucket.
- *
- * Anything put under the prefix from outside the app — wrangler, the dashboard, a fork's importer —
- * has no row, so this deletes it once it is older than the minimum age. A fork that does that turns
- * the sweep off with `R2_ORPHAN_SWEEP_ENABLED`; the scheduler holds that gate.
+ * Delete CMS image objects in R2 that no `cms_media` row names. The upload puts the object before
+ * the row, so a failure between them leaves an orphan. Objects younger than `R2_ORPHAN_MIN_AGE_HOURS`
+ * stay. A fork that writes under this prefix by other means turns off `R2_ORPHAN_SWEEP_ENABLED`.
  */
 export async function purgeOrphanedR2Objects({
   bucket,

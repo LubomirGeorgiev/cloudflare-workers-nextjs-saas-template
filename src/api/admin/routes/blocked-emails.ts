@@ -51,9 +51,8 @@ function toBlockedEmailListResponse(
   };
 }
 
-// The blocklist governs account CREATION only. An account that already exists is stopped by a ban
-// (`adminBanUser`), never by an entry here — every tool description below repeats that, because it
-// is the single rule an agent has to get right to use both features correctly.
+// The blocklist stops new accounts only. To stop an existing account, ban it with `adminBanUser`.
+// The tool descriptions say this, because agents confuse the two features.
 export const adminBlockedEmailRoutes = new Hono<ApiEnv>()
   .get(
     "/blocked-emails",
@@ -62,9 +61,9 @@ export const adminBlockedEmailRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.blockedEmails],
       summary: "List the registration blocklist",
       description:
-        "Lists the email patterns that may not create an account, newest first. Each entry is one " +
-        "of three shapes: an exact address, a whole domain, or a domain and every subdomain under " +
-        "it. Entries here never suspend an account that already exists.",
+        "Lists the email patterns that cannot create an account, newest first. A pattern is an " +
+        "exact address, a domain, or a domain with its subdomains. The blocklist does not affect " +
+        "existing accounts.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({
@@ -85,14 +84,15 @@ export const adminBlockedEmailRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.blockedEmails],
       summary: "Block an email pattern from registering",
       description:
-        "Adds one pattern to the registration blocklist. `pattern` takes exactly three shapes: " +
-        "`spam@example.com` blocks that one address, `*@example.com` blocks every address at that " +
-        "domain, and `*@*.example.com` blocks that domain AND every subdomain of it. Anything " +
-        "else is refused, including a bare domain and a partial wildcard such as " +
-        "`ad*@example.com`. Adding an entry blocks new sign-ups, new passkey registrations, new " +
-        "Google sign-ups, and team invitations to a matching address. It does NOT suspend the " +
-        "accounts that already match — ban those one at a time with adminBanUser. The same " +
-        "pattern cannot be added twice.",
+        "Adds one pattern to the registration blocklist and returns the entry. `pattern` must " +
+        "have one of these forms:\n" +
+        "- `spam@example.com`: that one address.\n" +
+        "- `*@example.com`: every address at that domain.\n" +
+        "- `*@*.example.com`: that domain and all of its subdomains.\n\n" +
+        "Other forms are rejected, such as a bare domain or `ad*@example.com`. A matching address " +
+        "cannot sign up (also with a passkey or Google) or get a team invitation. Existing " +
+        "accounts that match are not affected: ban them one at a time with adminBanUser. Each " +
+        "pattern can exist only once.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({
@@ -118,8 +118,7 @@ export const adminBlockedEmailRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.blockedEmails],
       summary: "Remove a blocklist entry",
       description:
-        "Deletes one entry, so addresses it matched can register again. Accounts are unaffected " +
-        "either way: the entry never banned anybody.",
+        "Deletes one blocklist entry. Addresses that it matched can register again.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({ description: "The entry was removed.", schema: successSchema }),

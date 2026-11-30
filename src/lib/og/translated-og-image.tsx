@@ -26,7 +26,7 @@ type MetaNamespace = {
 }[TranslatorNamespace]
 
 // Renders the card from a page's existing `*.meta` catalog rows, so the OpenGraph image and the
-// `<title>`/`<meta name="description">` of that page can never drift apart.
+// `<title>`/`<meta name="description">` of that page use the same text.
 export async function renderTranslatedOgImage({
   locale,
   namespace,

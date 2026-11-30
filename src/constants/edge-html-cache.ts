@@ -1,5 +1,5 @@
 /**
- * Import-free on purpose: `scripts/measure-ttfb.mjs` is plain Node, which resolves neither a
+ * Keep this file import-free: `scripts/measure-ttfb.mjs` is plain Node, which resolves neither a
  * tsconfig path alias nor an extensionless path, so it imports this module by relative path to
  * print the header the Worker stamps. Keep it a leaf.
  */

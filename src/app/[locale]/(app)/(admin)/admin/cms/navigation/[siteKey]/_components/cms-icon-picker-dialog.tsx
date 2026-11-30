@@ -144,11 +144,8 @@ export function CmsIconPickerDialog({
         <DialogHeader>
           <DialogTitle>Choose Icon</DialogTitle>
           <DialogDescription>
-            One search covers every icon set, or upload your own SVG. The chosen icon is pinned to
-            the row when you save, so the public site renders it without calling the icon service.
-            An upload is stored as you drew it — gradients, filters and clip paths included, and its
-            own colours kept. It is refused only if it embeds an image, carries script or a
-            stylesheet, or points at anything outside itself.
+            Search every icon set, or upload your own SVG. SVGs with scripts, stylesheets, embedded
+            images, or external links are rejected.
           </DialogDescription>
         </DialogHeader>
 

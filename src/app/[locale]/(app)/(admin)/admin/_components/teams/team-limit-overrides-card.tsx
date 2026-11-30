@@ -18,15 +18,15 @@ export async function TeamLimitOverridesCard({ teamId }: { teamId: string }) {
           Plan limit overrides
         </CardTitle>
         <CardDescription>
-          For a custom deal with one team. An override replaces the plan value, add-ons included; it
-          is not added to it. It stays when the plan changes while the team pays. On a paid plan
-          with no paid access it is suspended, and when the subscription ends it is removed.
+          Custom limits for one team. An override replaces the plan limit, including add-ons. It
+          stays through plan changes while the team pays. When the subscription ends, overrides
+          at or above the Free limits are removed.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          A lower limit deletes nothing. The team keeps its members, and cannot add more until it is
-          under the limit, as after a downgrade.
+          Lowering a limit deletes nothing. The team keeps its members but can&apos;t add more until
+          it&apos;s under the limit.
         </p>
         <OverrideState view={view} />
         <LimitOverridesForm
@@ -55,10 +55,9 @@ function OverrideState({ view }: { view: TeamLimitOverridesView }) {
           {view.hideFromCustomer ? <Badge variant="outline">Hidden from the customer</Badge> : null}
         </div>
         <p>
-          No paid access: the payment failed, or the subscription is not active. The team gets the
-          Free limits. An override applies only where it is below the Free value. The other
-          overrides apply again when the payment succeeds, and they are removed when the
-          subscription ends.
+          A payment failed or the subscription isn&apos;t active, so the team gets the Free limits.
+          Overrides below a Free limit still apply. The others apply again once a payment
+          succeeds.
         </p>
       </div>
     )

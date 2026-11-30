@@ -28,7 +28,7 @@ import {
 import { successSchema } from "@/schemas/api/common.schema";
 import { createApiKeySchema } from "@/schemas/api-key.schema";
 
-// Typed against the documented schema, so the payload and the OpenAPI document cannot drift.
+// Typed against the documented schema, so a field mismatch fails to compile.
 function toApiKeyDto(key: ApiKeySummary): v.InferOutput<typeof apiKeySchema> {
   return {
     id: key.id,
@@ -51,10 +51,10 @@ export const apiKeyRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.apiKeys],
       summary: "List API keys",
       description:
-        "Lists the caller's personal API keys, or a team's keys when `teamId` is given (which " +
-        "requires the `manage_api_keys` permission on that team). Revoked keys are never listed, " +
-        "and no response can ever contain a key's secret. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Lists the caller's personal API keys. With `teamId`, lists that team's keys instead, " +
+        "which requires the `manage_api_keys` permission on the team. Revoked keys and key " +
+        "secrets are not returned. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "api-keys:read",
       audience: "account",
       responses: {
@@ -77,12 +77,11 @@ export const apiKeyRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.apiKeys],
       summary: "Create an API key",
       description:
-        "Creates an API key for the caller, or for a team when `teamId` is given. The scopes " +
-        "requested must be a subset of the calling credential's own scopes. A key created with a " +
-        "`teamId` cannot hold a scope this API marks account-only; the refusal names the rejected " +
-        "scopes, so ask for a personal key instead when you need those. The `secret` in the " +
-        "response is returned exactly once and is not recoverable afterwards. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Creates an API key for the caller, or for a team when `teamId` is given. The requested " +
+        "scopes must be a subset of the calling credential's scopes. A team key cannot have " +
+        "account-only scopes, and that error names them. Returns the key and its " +
+        "`secret`. The `secret` is shown only once. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "api-keys:write",
       audience: "account",
       responses: {
@@ -106,12 +105,11 @@ export const apiKeyRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.apiKeys],
       summary: "Update an API key's scopes",
       description:
-        "Replaces the scopes granted to an API key; the list is not merged with the key's current " +
-        "scopes, so send the full set you want it to end up with. The new scopes must be a subset " +
-        "of the calling credential's own scopes. The change takes effect immediately, including " +
-        "for the key making the call. Keys belonging to another account, and revoked keys, answer " +
-        "404 so key ids cannot be probed. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Replaces the scopes of an API key. Send the full list of scopes the key should have. " +
+        "The new scopes must be a subset of the calling credential's scopes. The change applies " +
+        "at once, also to the key that makes the call. Returns the updated key. Revoked keys and " +
+        "keys of another account return 404. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "api-keys:write",
       audience: "account",
       responses: {
@@ -134,9 +132,9 @@ export const apiKeyRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.apiKeys],
       summary: "Revoke an API key",
       description:
-        "Revokes an API key immediately, including the key making the call. Keys belonging to " +
-        "another account answer 404 so key ids cannot be probed. " +
-        "Account-level: a team-scoped API key is refused with 403.",
+        "Revokes an API key at once, also when it is the key that makes the call. Keys of " +
+        "another account return 404. " +
+        "A team API key cannot call this account-level operation (403).",
       scope: "api-keys:write",
       audience: "account",
       responses: {

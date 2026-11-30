@@ -33,12 +33,8 @@ import {
   type CreateAdminApiKeySchema,
 } from "@/schemas/admin-api-key.schema";
 
-// The internal twin of `CreateApiKeyDialog`, built from the same pieces: the shared
-// `ApiKeyCreationDialog` shell, the shared `ScopePicker`, and the shared `ApiKeySecretPanel`.
-//
-// The scope options and the endpoint URLs arrive as props rather than as imports. The internal
-// catalog is `server-only`, and importing `ADMIN_API_BASE_PATH` here would put the unadvertised
-// paths into a public JavaScript chunk; as props they travel in this admin page's own payload.
+// Scope options and endpoint URLs come in as props. Importing them here would put the internal
+// scope catalog and paths in a public JavaScript chunk.
 
 export interface AdminApiEndpoints {
   rest: string;
@@ -100,10 +96,8 @@ function CreateAdminApiKeyForm({
       <DialogHeader>
         <DialogTitle>Create an internal key</DialogTitle>
         <DialogDescription>
-          The only way to put an <code>admin:*</code> scope on an API key. Account settings never
-          offer these scopes, and this key will not appear there either. The OAuth consent screen
-          offers them only to a live admin approving a verified client — that path makes a grant,
-          not a key. Every request also re-checks that you still hold the admin role.
+          An API key with <code>admin:*</code> scopes. It doesn&apos;t appear in your account
+          settings. Each request checks that you still have the admin role.
         </DialogDescription>
       </DialogHeader>
 
@@ -185,15 +179,14 @@ function AdminApiKeySecretReveal({
     <ApiKeySecretPanel
       secret={secret}
       title="Copy this key now"
-      description="It is shown once and is never recoverable. It reaches the internal endpoints below and nothing else."
+      description="You'll only see it once. It works only with the internal endpoints below."
       onDone={onDone}
     >
       <div className="space-y-3 text-sm">
         <EndpointRow label="REST" url={endpoints.rest} />
         <EndpointRow label="MCP" url={endpoints.mcp} />
         <p className="text-xs text-muted-foreground">
-          Send it as <code>Authorization: Bearer &lt;key&gt;</code>. Neither endpoint is advertised
-          in the OpenAPI document, the API catalog, or llms.txt.
+          Send it as <code>Authorization: Bearer &lt;key&gt;</code>.
         </p>
       </div>
     </ApiKeySecretPanel>

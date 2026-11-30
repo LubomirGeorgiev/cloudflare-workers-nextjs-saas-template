@@ -57,11 +57,9 @@ export async function syncCmsPublishSchedule(
 }
 
 /**
- * Everything that must follow a row going to `published` from outside an App Router request scope:
- * reindex it, then let `invalidateEntryAndCollection` drop the cached reads and the `.md` twins.
- *
- * Shared by the timer path and the internal admin API, which has no request scope either, so
- * `revalidateCmsEntryPaths` is out of reach for both.
+ * The steps after a row goes to `published` outside an App Router request: reindex, then
+ * `invalidateEntryAndCollection`. The timer and the internal admin API have no request scope, so
+ * they cannot use `revalidateCmsEntryPaths`.
  */
 export async function finalizePublishedEntry({
   entry,
@@ -91,10 +89,8 @@ export async function finalizePublishedEntry({
 }
 
 /**
- * Publish an entry immediately, whatever status it currently holds. `publishedAt` is stamped only
- * when the entry has none, so re-publishing an archived entry keeps its original date.
- *
- * Returns null when no such entry exists, so the caller decides the refusal.
+ * Publish an entry now, from any status. `publishedAt` is set only when empty, so an archived entry
+ * keeps its date. Returns null when the entry does not exist, and the caller decides the refusal.
  */
 export async function publishCmsEntryNow({
   entryId,

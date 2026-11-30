@@ -52,7 +52,7 @@ export function FeaturedImageUpload({
       toast.error(error.serverError?.message || "Failed to upload image");
     },
     onSuccess: ({ data }) => {
-      toast.success("Image uploaded successfully");
+      toast.success("Image uploaded");
       if (data.mediaId && data.url) {
         onChange(data.mediaId);
         setPreviewUrl(data.url);
@@ -88,7 +88,7 @@ export function FeaturedImageUpload({
     }
 
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
+      toast.error("Select an image file.");
       return;
     }
 

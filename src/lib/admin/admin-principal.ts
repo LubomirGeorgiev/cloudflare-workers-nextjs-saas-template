@@ -7,19 +7,12 @@ import { isBanned } from "@/lib/account/ban";
 import { hasScope, requirePrincipal, type ApiPrincipal } from "@/lib/api/principal";
 import { ADMIN_SCOPE_NAMES, isAdminScope, type AdminScope } from "@/lib/api/admin-scopes";
 
-// The one authorization gate for the internal admin API and MCP surfaces. Two independent facts
-// must both hold: the credential carries the operation's `admin:*` scope, and the account behind
-// it is an admin *right now*. Either alone is not enough — a scope is a snapshot of what was
-// granted, a role is what the deployment currently believes.
-//
-// Both credential kinds reach here. An API key gets its scopes from `createAdminApiKey`; an OAuth
-// token gets them from `clampAdminScopesForConsent`, which issues them only to a live admin
-// consenting to a verified client. The role re-check below is what makes either safe to hold: it
-// is re-read from D1 per request, so a demotion ends the credential's power immediately.
+// Authorization for the internal admin API and MCP. The credential must have the operation's
+// `admin:*` scope, and the account must be an admin now. The role comes from D1 on each request,
+// so a demotion takes effect at once.
 
-// Deliberately identical for "no admin scope" and "no longer an admin": a caller who is not staff
-// must not be able to tell the two apart, since the difference would confirm that an internal
-// scope exists and that this credential once held it. A live admin gets the specific message below.
+// The same text for "no admin scope" and "no longer an admin", so a non-admin cannot learn that
+// internal scopes exist. A live admin gets the specific message below.
 const NOT_ADMIN_DETAIL = "This credential is not authorized for administrative operations.";
 
 function missingAdminScopeDetail(scope: AdminScope): string {
@@ -32,10 +25,8 @@ const MISSING_ANY_ADMIN_SCOPE_DETAIL =
   `This credential is missing a required scope: one of ${ADMIN_SCOPE_NAMES.join(", ")}.`;
 
 /**
- * Read from D1 rather than from `principal.user.role`. The principal's role travels on a KV
- * snapshot written under `API_KEY_CACHE_TTL_SECONDS`, so trusting it would leave a demoted admin's
- * key fully powered until that TTL lapsed. One indexed primary-key read per request is the price
- * of "demotion takes effect now", and this surface is low-volume staff tooling.
+ * Read the role from D1, not from `principal.user.role`, which comes from a KV snapshot with a TTL.
+ * A demoted admin's key would keep its power until the TTL ends. Staff traffic is low.
  */
 export async function isLiveAdmin(userId: string): Promise<boolean> {
   const user = await getDB().query.userTable.findFirst({
@@ -49,13 +40,9 @@ export async function isLiveAdmin(userId: string): Promise<boolean> {
 }
 
 /**
- * The half both guards below share, in the order both need: audience, then live role, with each
- * guard adding its own scope test. Every decision reads the principal passed in, never ambient
- * state. That is not tidiness: the callers run in different contexts. A route runs inside
- * `runWithPrincipal`, so it can default to the AsyncLocalStorage principal; the internal MCP server
- * asserts once while *building* a session, before any dispatch has entered that storage, and must
- * hand its principal over explicitly. Reading the store there returned nothing and threw, which is
- * a 500 rather than a refusal.
+ * The check both guards share: audience, then live role. It reads the principal passed in, not
+ * AsyncLocalStorage, because the internal MCP server checks while it builds a session, before any
+ * dispatch enters that storage.
  */
 async function assertLiveAdminPrincipal({
   principal,

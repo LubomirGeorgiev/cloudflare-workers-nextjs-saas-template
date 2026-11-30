@@ -28,15 +28,9 @@ const ICONIFY_DEFAULT_ICON_SIZE = 16;
 const ICON_ALIAS_MAX_DEPTH = 4;
 
 /**
- * Elements an icon document may contain.
- *
- * Deny by default, because an element is where capability lives: `<script>` runs, `<style>` restyles
- * the page around it, `<image>` and `<feImage>` load somebody else's bytes, `<a>` navigates,
- * `<foreignObject>` opens the door to HTML, and the animation elements can drive attributes after
- * we have stopped looking. Everything else here only draws, so the list is generous on purpose —
- * a real logo uses filters and gradient inheritance, and refusing it teaches the admin nothing.
- *
- * Attributes are not gated this way. See `findAttributeRejection`.
+ * Elements an icon document may contain. Deny by default: elements carry capability (`<script>`,
+ * `<style>`, `<image>`, `<a>`, `<foreignObject>`, animation). The list is broad for drawing
+ * elements, because real logos use filters and gradients. See `findAttributeRejection`.
  */
 const ALLOWED_ICON_ELEMENTS = new Set([
   "svg",
@@ -106,7 +100,7 @@ const ICON_TAG_PATTERN =
 const ICON_ATTRIBUTE_PATTERN =
   /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 // An entity is how a rejected string smuggles itself past a literal check, and the schemes are how
-// a value loads or runs something. `url(...)` is absent on purpose: it is resolved against the
+// a value loads or runs something. `url(...)` is not in this list: it is resolved against the
 // document's own ids instead, by `findReferenceRejection`.
 const FORBIDDEN_ATTRIBUTE_VALUE = /&#|^\s*(?:javascript|data|vbscript)\s*:/i;
 // Every `url(` that has to resolve. A count that beats the parsed references means one is
@@ -155,12 +149,9 @@ function collectIconIds(markup: string): Set<string> {
 }
 
 /**
- * Why a reference cannot be inlined, or null when it points inside this document.
- *
- * A reference is only safe once it provably resolves within its own icon. An id is scoped to the
- * whole page, not to the `<svg>` that declares it, and a navigation draws many icons at once — so a
- * reference we cannot resolve here is one that would resolve against somebody else's markup at
- * render time, or fetch. `namespaceIconIds` is what makes "inside its own icon" true to begin with.
+ * Why a reference cannot be inlined, or null when it points inside this document. Ids are
+ * page-wide and a navigation draws many icons, so an unresolved reference could hit another icon's
+ * markup or fetch. `namespaceIconIds` keeps ids inside their icon.
  */
 function findReferenceRejection({
   value,
@@ -208,13 +199,9 @@ function findUrlReferenceRejection({
 }
 
 /**
- * Why one attribute cannot reach the DOM, or null when it may.
- *
- * Allow by default, unlike the element rule. The long tail of SVG presentation attributes is what
- * makes a real file render — `preserveAspectRatio`, `vector-effect`, `paint-order`,
- * `color-interpolation-filters`, every `fe*` primitive's own inputs — and a name allowlist refuses
- * whichever of them nobody thought to list. What actually carries risk is narrow: a handler, a
- * value that loads or runs something, and a reference that points outside the icon.
+ * Why one attribute cannot reach the DOM, or null when it may. Allow by default: real files need
+ * many presentation attributes that a list would miss. The risk is narrow: handlers, values that
+ * load or run something, and references outside the icon.
  */
 function findAttributeRejection({
   name,
@@ -392,25 +379,18 @@ function minifyIconMarkup(markup: string): string {
 }
 
 /**
- * Rewrites every id in a document, and every reference to one, behind a fingerprint of that
- * document. That and `minifyIconMarkup` are the only edits we make to an uploaded file.
- *
- * Two icons on one page routinely define the same id — `id="a"` is ordinary in exported logos — and
- * the browser resolves `url(#a)` against the whole page, so the second icon would silently paint
- * with the first one's gradient. Deriving the prefix from the markup keeps it stable across renders.
- * Two copies of the same icon still share it, so `CmsIcon` adds a prefix per rendered copy.
+ * Prefixes every id and id reference with a hash of the document. Ids are page-wide, so two icons
+ * with `id="a"` would share one gradient. Copies of one icon share the hash, so `CmsIcon` adds a
+ * prefix per rendered copy.
  */
 function namespaceIconIds(markup: string): string {
   return prefixIconIds({ markup, namespace: `ci${fnv1a(markup)}` });
 }
 
 /**
- * One uploaded file turned into the document we store: the `<svg>` element and everything inside it,
- * minified, with its ids namespaced. Those two edits are the only ones we make.
- *
- * Pure and total: it returns the icon or throws with the reason the file was refused. Nothing is
- * rebuilt, repainted, or resized — a document that renders wrong here renders wrong in a browser
- * too, which is the only way an admin can reason about what they uploaded.
+ * Turns an uploaded file into the stored document: the `<svg>` element, minified, with namespaced
+ * ids. Nothing else changes, so the upload renders the same as in a browser. Throws with the reason
+ * on a refused file.
  */
 export function parseUploadedSvgIcon(svg: string): CmsIconBody {
   if (svg.length > CMS_ICON_UPLOAD_MAX_LENGTH) {
@@ -426,11 +406,9 @@ export function parseUploadedSvgIcon(svg: string): CmsIconBody {
     throw new ActionError("UNPROCESSABLE_ENTITY", "That file is not an SVG document.");
   }
 
-  // Trimmed to the element itself: the prolog and the doctype sit outside it and draw nothing.
-  // Minified before the ids are namespaced, so the fingerprint does not move when a file is
-  // reformatted and the same logo keeps landing on one key.
-  // Comments go first: one that wraps a `<metadata>` block would otherwise cut the element strip
-  // short, and an unterminated `<!--` still reaches the `<!` refusal in the sanitizer.
+    // Keep only the element: the prolog and doctype draw nothing. Remove comments first, because a
+    // comment around `<metadata>` would cut the strip short. Minify before the id namespace, so a
+    // reformatted file keeps the same hash and key.
   const document = minifyIconMarkup(
     svg
       .slice(0, svg.indexOf(">", closingIndex) + 1)
@@ -443,10 +421,8 @@ export function parseUploadedSvgIcon(svg: string): CmsIconBody {
 }
 
 /**
- * Splits `lucide:house` or `custom:my-logo`, refusing a prefix outside the licensed catalog and
- * our own uploads, so a hand-edited save cannot pull an icon from a set the picker never offers.
- * The prefix is also the routing decision: `custom` resolves against D1, everything else against
- * the icon service.
+ * Splits `lucide:house` or `custom:my-logo`. Refuses a prefix outside the licensed sets and uploads,
+ * so a hand-edited save cannot add other icons. `custom` resolves from D1, the rest from Iconify.
  */
 export function parseIconKey(key: string): { prefix: CmsIconPrefix; name: string } {
   const separatorIndex = key.indexOf(":");
@@ -461,14 +437,9 @@ export function parseIconKey(key: string): { prefix: CmsIconPrefix; name: string
 }
 
 /**
- * The key an uploaded icon is stored under: a readable half taken from the file name, and a
- * fingerprint of the markup. The fingerprint is what makes the key stable — re-uploading the same
- * file lands on the same key, so the picker's "used in this navigation" row dedupes it and a save
- * that does not change the icon sends no SVG at all. Two files that happen to share a name get
- * different keys, which a bare `custom:logo` could not do.
- *
- * Not integrity: `fnv1a` has no collision resistance, and it does not need any. The gate on what
- * may be inlined is `sanitizeIconMarkup`, which runs on every document whatever its key says.
+ * The storage key of an uploaded icon: a slug of the file name plus a hash of the markup. The same
+ * file gets the same key, and two files with one name get different keys. The hash is not a
+ * security check: `sanitizeIconMarkup` runs on every document.
  */
 export function buildCustomIconKey({ label, markup }: { label: string; markup: string }): string {
   const slug = generateSlug(label).slice(0, CMS_CUSTOM_ICON_SLUG_MAX_LENGTH).replace(/-+$/, "");
@@ -481,15 +452,9 @@ function isCustomIconKey(key: string): boolean {
 }
 
 /**
- * Resolves one requested name inside a set document, or null when the set does not hold it or the
- * markup is something we refuse to inline. An alias holds only a `parent`, so follow the chain to
- * the real entry; alias-level transforms (rotate, flip) are not applied, which keeps the picker
- * preview and the public render identical.
- *
- * Iconify serves inner markup and the dimensions separately, so the `<svg>` element is built here.
- * That is the one place a document is constructed rather than kept: the shape comes from a
- * documented API, not from a file somebody exported, and it leaves one stored shape for the
- * renderer — an uploaded document and a catalog icon are indistinguishable downstream.
+ * Resolves one name in a set document, or null if the set lacks it or the markup is refused.
+ * Follows alias chains, but skips alias transforms so the picker preview matches the public render.
+ * Iconify serves inner markup and size separately, so this builds the `<svg>` element.
  */
 export function resolveSetIcon({
   document,
@@ -581,12 +546,8 @@ interface NavigationIconResolution {
 }
 
 /**
- * Decides where every icon on a save gets its markup from. Pure: the repository calls it, makes one
- * `requireIconBodies` call for `fetchKeys`, parses `uploadedSvgByKey`, and reads
- * `existingBodyByKey` for everything else. Between them the three cover every key on the tree.
- *
- * A key the stored tree already holds a body for wins over a document submitted with it, so a
- * client cannot replace the markup behind a key another node is already drawing.
+ * Decides where each icon on a save gets its markup: a fetch, an upload, or the stored tree. Pure.
+ * A stored body wins over a submitted one, so a client cannot replace markup that another node uses.
  */
 export function resolveNavigationIconBodies({
   items,

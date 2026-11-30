@@ -208,11 +208,8 @@ export async function listOAuthApps({
   return { apps: rows.map(toSummary), totalCount: count };
 }
 
-// Verification switches the app's consent scope tier. Only DCR rows also need cron renewal;
-// stable CIMD and operator-created identities have no expiring DCR lease to renew.
-//
-// Returns the updated row, or null when no client carries that id: the UPDATE already knows, so a
-// caller that must answer 404 spends no extra D1 round trip on a read.
+// Verification changes the app's consent scope tier. Only DCR rows need cron renewal. Returns the
+// updated row, or null when no client has that id, so a 404 needs no extra read.
 export async function setOAuthAppVerified({
   clientId,
   isVerified,
@@ -236,10 +233,8 @@ export async function deleteOAuthApp(clientId: string): Promise<void> {
   await db.delete(oauthAppTable).where(eq(oauthAppTable.clientId, clientId));
 }
 
-// Renewal candidates for the scheduler: verified rows the sweep has not attempted since
-// `dueBefore` (null = never attempted), oldest attempt first, capped so one cron tick stays well
-// inside the subrequest budget. The cutoff lives in SQL so a page is never spent on rows that are
-// not due yet.
+// Renewal candidates: verified rows not tried since `dueBefore` (null = never), oldest first, with a
+// limit so one cron tick stays inside the subrequest limit. The cutoff is in SQL.
 export async function listOAuthAppsDueForRenewal({
   limit,
   dueBefore,
@@ -258,7 +253,7 @@ export async function listOAuthAppsDueForRenewal({
   });
 }
 
-// Candidates are deliberately narrower than "missing from provider KV": CIMD has no client KV
+// Candidates are narrower than "missing from provider KV": CIMD has no client KV
 // record, operator-created clients do not use the DCR lease, and verified rows are never pruned.
 export async function listExpiredUnverifiedDcrOAuthApps({
   limit,

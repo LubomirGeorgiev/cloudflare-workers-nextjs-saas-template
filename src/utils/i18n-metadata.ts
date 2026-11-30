@@ -11,14 +11,9 @@ import {
 } from "@/lib/markdown-pages/markdown-alternate";
 import { absoluteLocalizedUrl } from "@/utils/i18n-urls";
 
-// Complete site-default OpenGraph object for a locale. Both the root layout and
-// app/[locale]/layout.tsx must emit the FULL object: a child segment's `openGraph`
-// replaces the parent's wholesale, so overriding with locale fields alone drops
-// title/description/siteName. The [locale] layout re-emits it (rather than
-// inheriting) because the root layout cannot see the [locale] param during
-// static generation.
-//
-// Uses `getTranslator` rather than `@/i18n/server`, for the reason `buildRootMetadata` gives.
+// The full site-default OpenGraph object for a locale. A child segment's `openGraph` replaces the
+// parent's object, so each layout must emit all fields. The root layout cannot see the [locale]
+// param during static generation. Uses `getTranslator` for the reason in `buildRootMetadata`.
 export async function buildSiteOpenGraph(locale: Locale): Promise<Metadata["openGraph"]> {
   const t = await getTranslator({ locale, namespace: "Landing.meta" });
 

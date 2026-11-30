@@ -7,12 +7,9 @@ import { bannedEmailTable } from "@/db/schema";
 import { ActionError, type ActionErrorMessageKey } from "@/lib/action-error";
 import { BLOCKED_EMAIL_KINDS, buildEmailMatchCandidates } from "@/utils/email-pattern";
 
-// The one read every account-creation path makes. The blocklist governs account CREATION; an
-// account that already exists is stopped by a ban instead (`src/lib/account/ban.ts`). Keep the
-// two apart: adding a pattern must never revoke access, and banning must never block a domain.
-//
-// There is deliberately no KV cache. Sign-up already carries RATE_LIMITS.SIGN_UP, so the query
-// volume is trivial, and a cache would need invalidating on every blocklist write.
+// The blocklist read for every account-creation path. A ban stops an existing account
+// (`src/lib/account/ban.ts`). No KV cache: sign-up has RATE_LIMITS.SIGN_UP, so the query volume is
+// small, and every blocklist write would need to invalidate a cache.
 
 const DEFAULT_BLOCKED_MESSAGE_KEY: ActionErrorMessageKey =
   "Client.Auth.SignUp.errorEmailNotAllowed";
@@ -53,7 +50,7 @@ export async function isEmailBlocked(email: string): Promise<boolean> {
 }
 
 /**
- * The refusal copy is neutral on purpose: it never says "blocked" and never names the pattern
+ * The refusal copy is neutral: it does not say "blocked" and does not name the pattern
  * that matched, so a registrant cannot map out the blocklist one address at a time.
  */
 export async function assertEmailNotBlocked({

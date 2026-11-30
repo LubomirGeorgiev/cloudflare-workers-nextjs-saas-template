@@ -40,8 +40,7 @@ function DeleteBlockedEmailCell({
       title="Remove this blocklist entry?"
       description={
         <>
-          <code>{entry.pattern}</code> will be able to register again. Accounts that already exist
-          are unaffected either way — a blocklist entry never banned them.
+          <code>{entry.pattern}</code> will be able to sign up again.
         </>
       }
       confirmLabel="Remove"

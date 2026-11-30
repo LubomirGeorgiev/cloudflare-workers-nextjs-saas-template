@@ -22,11 +22,8 @@ export type RootDropPosition = "start" | "end";
 export type VisibleCmsNavigationRow = EditableTreeNode & { depth: number };
 
 /**
- * A flat node plus the two icon fields the editor needs and the table does not hold: the markup
- * that previews the icon, and the uploaded document behind a `custom:` key. `toSavedNavigationItems`
- * drops the preview; only `iconSvg` travels on, and only until the save stores a body for the key.
- *
- * The three icon fields move as one — see `withNodeIcon`.
+ * A flat node plus the icon preview markup and the uploaded SVG of a `custom:` key. The save drops
+ * the preview and keeps `iconSvg`. Change the icon fields together with `withNodeIcon`.
  */
 export interface CmsNavigationEditorNode extends CmsNavigationFlatNode {
   iconBody: CmsIconBody | null;

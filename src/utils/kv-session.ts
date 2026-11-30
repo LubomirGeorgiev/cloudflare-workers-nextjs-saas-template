@@ -333,13 +333,9 @@ export async function updateAllSessionsOfUser(userId: string) {
 }
 
 /**
- * Delete every KV session of one user, for the ban path.
- *
- * It deletes; it deliberately does NOT refresh. A refreshed session would still authenticate, and
- * a ban has to end the sessions, not update them. `updateAllSessionsOfUser` is the unban twin.
- *
- * Bounded like every other per-user KV fan-out: a user is capped at MAX_SESSIONS_PER_USER, but
- * the batch keeps this inside the Worker's subrequest budget either way.
+ * Delete every KV session of one user, for the ban path. Delete, do not refresh: a refreshed
+ * session still authenticates. `updateAllSessionsOfUser` is the unban counterpart. The batch keeps
+ * the calls inside the Worker subrequest limit.
  */
 export async function deleteAllSessionsOfUser(userId: string): Promise<void> {
   const sessions = await getAllSessionIdsOfUser(userId);
@@ -353,15 +349,13 @@ export async function deleteAllSessionsOfUser(userId: string): Promise<void> {
     items: sessions,
     batchSize: SESSION_DELETE_BATCH_SIZE,
     // By key, not by id: `deleteKVSession` re-reads each session first, which is a wasted round
-    // trip when the whole point is that none of them may survive.
+    // trip when every session must go.
     fn: (session) => kv.delete(session.key),
   });
 }
 
-// Re-fetch every member of a team (no request context needed) and refresh their KV
-// sessions so cached team plan/permissions reflect the new subscription state.
-// Fans out to many D1/KV operations — run it from the scheduler queue, not inline
-// in webhooks or actions.
+// Refreshes the KV sessions of every team member, so cached plan and permissions match the new
+// subscription. This makes many D1 and KV calls, so run it from the scheduler queue.
 export async function refreshTeamMemberSessions(teamId: string): Promise<void> {
   const db = getDB();
   const memberships = await db.query.teamMembershipTable.findMany({

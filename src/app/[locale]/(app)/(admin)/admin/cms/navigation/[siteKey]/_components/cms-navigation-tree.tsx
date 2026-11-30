@@ -144,7 +144,7 @@ export function CmsNavigationTree({
         <div>
           <CardTitle>{navigationLabel} Tree</CardTitle>
           <p className="text-sm text-muted-foreground mt-2">
-            Drag rows to reorder or nest them. Drop near the top or bottom for sibling placement, or in the middle to nest under the target.
+            Drag rows to reorder or nest them. Drop on the top or bottom edge of a row to place it before or after, or on the middle to nest it.
           </p>
         </div>
         <div className="flex gap-2">

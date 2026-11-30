@@ -270,9 +270,9 @@ function hasTranslatableValue<Name extends string>(
   return typeof field.value === "string" && field.value.trim().length > 0;
 }
 
-// Batches a set of named fields plus optional unnamed `appendValues` (the entry body strings) into a single
-// AI round-trip, then splits the flat result back apart. Blank fields are dropped from the batch, so
-// `fields` only contains keys that actually had text — callers fall back to the source for anything absent. `translateStringsViaAi` guarantees a same-length, same-order result, which is what lets the index math below line the translations back up with their fields.
+// Sends named fields and `appendValues` (body strings) in one AI call, then splits the result. Blank
+// fields are skipped, so callers fall back to the source for absent keys. `translateStringsViaAi`
+// keeps length and order, so the index math below matches each translation to its field.
 async function translateNamedFields<Name extends string>(
   fields: Array<NamedTranslationField<Name>>,
   { sourceLocale, targetLocale, AI, appendValues = [] }: TranslateNamedFieldsOptions
@@ -308,7 +308,7 @@ async function translateNamedFields<Name extends string>(
 
 // Shared guard flow for every translate helper: short-circuits to `fallback` when there is nothing to do
 // (same locale, or caller-supplied `shouldTranslate` is false) or the Cloudflare AI binding is unavailable,
-// and turns any thrown error into the same fallback. This is what makes "translation is best-effort, never fatal" a single contract instead of four hand-rolled try/catch blocks.
+// and turns any thrown error into the same fallback. So translation is best-effort and never fatal, in one place.
 async function withAiTranslation<Result>({
   sourceLocale,
   targetLocale,

@@ -223,7 +223,7 @@ function CmsNavigationPanelUrlBar({
         <span className="truncate text-xs text-muted-foreground">
           {isPage
             ? "Save to generate the canonical path."
-            : "No URL segment — this group only organizes pages."}
+            : "No URL segment. This group only organizes pages."}
         </span>
       )}
     </div>
@@ -470,7 +470,7 @@ function CmsNavigationLocalesTab({
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           {isPage
-            ? "Pages show the linked entry's translated title first; these apply when it has none."
+            ? "Pages use the linked entry's translated title first. These apply when it has none."
             : "Overrides this group's label per language. Blank falls back to the title."}
         </p>
         <Button

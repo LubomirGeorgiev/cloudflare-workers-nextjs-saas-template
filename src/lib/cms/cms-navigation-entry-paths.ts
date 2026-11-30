@@ -10,15 +10,9 @@ import { chunk } from "@/utils/chunk";
 const LOOKUP_CHUNK_SIZE = 90;
 
 /**
- * The public paths of entries whose URL lives in a navigation tree rather than in a `previewUrl`.
- *
- * The docs collection is the case: `cmsEntryPagePath` returns `null` for it, so the purge would
- * otherwise never name the entry's own page. Read straight from D1 rather than through
- * `getCmsNavigationTree`, because the cached tree is filtered by publish status: an unpublish would
- * resolve no path exactly when the purge matters most. Never throws.
- *
- * `@/db` is imported lazily so the purge module, which the warmer and the revalidation action also
- * import, keeps drizzle and the `cloudflare:workers` binding off its own top level.
+ * The public paths of entries whose URL comes from a navigation tree (docs). Reads D1 directly,
+ * because the cached tree filters by publish status and an unpublish would resolve no path. Never
+ * throws. `@/db` loads lazily to keep drizzle off the top level of the purge module.
  */
 export async function getCmsNavigationEntryPaths({
   entries,

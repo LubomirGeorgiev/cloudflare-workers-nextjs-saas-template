@@ -1,9 +1,7 @@
 /**
- * Iconify sets an admin can pick a navigation icon from. Permissive licenses only. Every search
- * covers every set, and this order is the order the picker groups the results in.
- *
- * Simple Icons bodies are CC0, but the brands they draw hold trademarks: a fork that does not want
- * third-party logos in its navigation drops the `simple-icons` prefix from this list.
+ * Iconify sets for navigation icons, with permissive licenses only. The picker groups results in
+ * this order. Simple Icons are CC0, but the brands hold trademarks: remove `simple-icons` if a fork
+ * does not want third-party logos.
  */
 export const CMS_ICON_SET_PREFIXES = [
   "lucide",
@@ -28,10 +26,8 @@ export const CMS_ICON_SET_LABELS: Record<CmsIconSetPrefix, string> = {
 };
 
 /**
- * The set an admin-uploaded SVG lives in. Not an Iconify prefix: a `custom:{slug}-{hash}` key
- * names markup the admin sent us, so it is never looked up anywhere. Kept out of
- * `CMS_ICON_SET_PREFIXES` so a fork that trims that list never drops its own uploads, and so a
- * search request can never ask Iconify for a prefix it does not serve.
+ * The set for admin-uploaded SVGs. Not an Iconify prefix, so it is never looked up. It is not in
+ * `CMS_ICON_SET_PREFIXES`, so a fork that trims that list keeps its uploads.
  */
 export const CMS_CUSTOM_ICON_PREFIX = "custom";
 

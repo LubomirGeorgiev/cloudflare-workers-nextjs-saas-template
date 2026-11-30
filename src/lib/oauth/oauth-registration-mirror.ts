@@ -15,10 +15,9 @@ function asString(value: unknown): string | null {
   return typeof value === "string" && value ? value : null;
 }
 
-// Mirrors a successful DCR registration into the D1 `oauth_app` table. The provider has no hook
-// for this, so the entrypoint reads it back off the response body — which is why this takes the
-// already-parsed JSON rather than a Response. Never throws: mirroring is bookkeeping, and a
-// failure here must not turn a successful registration into an error for the client.
+// Copies a successful DCR registration into D1 `oauth_app`. The provider has no hook, so the
+// entrypoint passes the parsed response body. Never throws: a copy failure must not fail the
+// registration.
 export async function mirrorDcrRegistration(body: unknown): Promise<void> {
   try {
     const parsed = body as RegistrationResponseBody;

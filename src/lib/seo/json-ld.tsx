@@ -22,7 +22,7 @@ export type JsonLdNode = Record<string, unknown> & {
 /** Extra `@type`s a page node may carry beside `WebPage`. A closed set, so a typo cannot ship. */
 type ExtraPageType = "CollectionPage" | "ProfilePage" | "FAQPage";
 
-/** A pointer to a node defined elsewhere in the graph — the whole point of the stable `@id`s. */
+/** A pointer to a node defined elsewhere in the graph, by its stable `@id`. */
 interface JsonLdReference {
   "@id": string;
 }

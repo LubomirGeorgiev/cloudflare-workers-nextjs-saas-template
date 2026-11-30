@@ -13,7 +13,7 @@ const BASE62_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs
 const BASE62_RADIX = BigInt(BASE62_ALPHABET.length);
 const CHECKSUM_LENGTH = 6;
 // 32 random bytes never encode to fewer than this many base62 chars unless the leading bytes are
-// zero; the floor only has to reject obviously-truncated input, so it stays deliberately loose.
+// zero; the floor only has to reject obviously-truncated input, so it stays loose.
 const MIN_BODY_LENGTH = 32;
 const CRC32_POLYNOMIAL = 0xedb88320;
 
@@ -120,17 +120,9 @@ export async function generateApiKey({
 }
 
 /**
- * The longest prefix the token starts with, which is not the same as the first one that matches.
- *
- * `API_KEY_PREFIX_ADMIN` extends `API_KEY_PREFIX_LIVE`, so a first-match-wins scan would strip only
- * the live prefix from an internal key and leave `admin_` at the head of the body — an underscore
- * is not in the base62 alphabet, so the checksum test below would reject it. Every internal key
- * would fail this gate before reaching storage, and the admin surface would go dark with nothing
- * but a 401 to read.
- *
- * Exported so the rule can be tested against a deliberately hostile ordering. Testing it through
- * `looksLikeApiKey` alone proves nothing: `API_KEY_PREFIXES` currently happens to declare the long
- * prefix first, so a first-match scan passes too, and the test would go quietly vacuous.
+ * Match the longest prefix, not the first. `API_KEY_PREFIX_ADMIN` extends `API_KEY_PREFIX_LIVE`,
+ * so a first match would leave `admin_` in the body and fail the checksum for every internal key.
+ * Exported so a test can use a prefix order where the first match is wrong.
  */
 export function findLongestMatchingPrefix({
   token,

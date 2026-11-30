@@ -11,8 +11,8 @@ type TeamBillingSummary = v.InferOutput<typeof teamBillingSchema>;
 
 /**
  * The one read of a team's plan, shared by the REST route and the client polling action.
- * Self-authorizing on purpose: `getTeamSubscription` is an unauthenticated read helper, so putting
- * the `access_billing` gate here is what stops two callers from disagreeing about who may see it.
+ * It checks `access_billing` itself, because `getTeamSubscription` does not authorize. So both
+ * callers apply the same access rule.
  */
 export async function getTeamBillingSummary(teamId: string): Promise<TeamBillingSummary> {
   await requireTeamPermission(teamId, TEAM_PERMISSIONS.ACCESS_BILLING);

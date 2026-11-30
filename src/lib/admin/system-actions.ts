@@ -41,18 +41,17 @@ const PURGEABLE_KV_CACHE_PREFIXES = [VINEXT_CACHE_PREFIX, MARKDOWN_PAGE_CACHE_PR
 // The one sentence the panel, the REST refusal, and an agent all read when the zone purge cannot
 // run. It names the credential to add, because that is the only thing that unblocks the operation.
 const CLOUDFLARE_CDN_PURGE_MISSING_CONFIG_MESSAGE =
-  "The Cloudflare CDN purge is not configured. Give the Worker a CLOUDFLARE_API_TOKEN with the " +
-  "Cache Purge permission and a CLOUDFLARE_ACCOUNT_ID, or set CLOUDFLARE_ZONE_ID to name the zone " +
-  "directly.";
+  "The Cloudflare CDN purge is not set up. Give the Worker a CLOUDFLARE_API_TOKEN with the " +
+  "Cache Purge permission, plus a CLOUDFLARE_ACCOUNT_ID or a CLOUDFLARE_ZONE_ID.";
 
 // The sentences a CMS invalidation adds when one of its purges failed. A retry of the action can fix
 // both; a missing zone config cannot, and the panel already warns about it.
 const CMS_ZONE_PURGE_FAILED_NOTE =
-  "The zone purge failed: other data centers keep their old pages until they expire, within " +
+  "The zone purge failed. Other data centers keep their old pages for up to " +
   `${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes.`;
 const CMS_WORKERS_CACHE_PURGE_FAILED_NOTE =
-  "The Workers Caching purge failed: edge copies of the Markdown pages, the sitemap, and the " +
-  "other machine responses stay until they expire.";
+  "The Workers Caching purge failed. Cached Markdown pages, the sitemap, and other machine " +
+  "responses stay until they expire.";
 const CMS_PURGE_RETRY_NOTE = "Run the action again to retry.";
 
 // As a subtree, the root names every stored page of this build.
@@ -96,12 +95,9 @@ function getVinextCache(): KVNamespace {
 }
 
 /**
- * Every public page this install serves, locale-free. The sitemap reads the same collector, so the
- * purge covers exactly the pages a crawler is offered.
- *
- * The collector is imported lazily to keep the CMS repositories off this module's graph, and its
- * reads go through the data cache, which needs a request scope the REST and MCP callers do not
- * have. A failure there falls back to the static routes rather than failing the purge.
+ * Every public page of this install, without locale, from the same collector as the sitemap. The
+ * collector loads lazily, and its data-cache reads need a request scope that REST and MCP callers
+ * do not have. On failure, fall back to the static routes so the purge still runs.
  */
 async function listPublicPagePathnames(): Promise<string[]> {
   const pathnames = new Set<string>(ALWAYS_PUBLIC_EDGE_HTML_PATHNAMES);
@@ -139,11 +135,11 @@ function formatEdgeHtmlPurgeMessage({
       return `${deleted}, and purged the stored pages in every other data center`;
     // Only a configured zone can fail, so the stored copies carry the zone-purged TTL.
     case EDGE_HTML_ZONE_PURGE_OUTCOME.FAILED:
-      return `${deleted}, but the zone purge failed: other data centers keep their old copies ` +
-        `until they expire, within ${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes`;
+      return `${deleted}. The zone purge failed, so other data centers keep their old copies ` +
+        `for up to ${EDGE_HTML_CACHE_ZONE_PURGED_TTL_MINUTES} minutes`;
     case EDGE_HTML_ZONE_PURGE_OUTCOME.UNCONFIGURED:
-      return `${deleted}. The zone purge is not configured, so other data centers keep their ` +
-        `copies until they expire, within ${EDGE_HTML_CACHE_TTL_MINUTES} minutes`;
+      return `${deleted}. The zone purge is not set up, so other data centers keep their copies ` +
+        `for up to ${EDGE_HTML_CACHE_TTL_MINUTES} minutes`;
     case EDGE_HTML_ZONE_PURGE_OUTCOME.NONE:
       return deleted;
   }
@@ -240,7 +236,7 @@ export async function purgeWorkersCdnCache(): Promise<AdminSystemActionResult> {
   if (!isWorkersCachePurgeAvailable()) {
     throw new ActionError(
       "PRECONDITION_FAILED",
-      "The Workers CDN purge is not available: the runtime offers no cache.purge here",
+      "The Workers CDN purge is not available because this runtime has no `cache.purge`, as in local development",
     );
   }
 
@@ -289,8 +285,8 @@ export async function purgeCloudflareCdnCache(): Promise<AdminSystemActionResult
 
     return {
       message: purgeId
-        ? `Purged the whole Cloudflare zone cache (purge ${purgeId})`
-        : "Purged the whole Cloudflare zone cache",
+        ? `Purged the full Cloudflare zone cache (purge ${purgeId})`
+        : "Purged the full Cloudflare zone cache",
     };
   } catch (error) {
     // A `CloudflareApiError` message already joins the API's own `errors` entries.

@@ -21,10 +21,8 @@ import { teamLimitOverridesSchema } from "@/schemas/limit-overrides.schema";
 import { teamPlanLimitsSchema } from "@/constants/plans";
 import { BLOCKED_EMAIL_KINDS } from "@/utils/email-pattern";
 
-// Request and response shapes for the *internal* admin API. Machine-facing like the public ones:
-// every handler types its mapper as `v.InferOutput<typeof schema>`, and nothing here is translated.
-//
-// These schemas never reach the published document — they are compiled into the internal one only.
+// Request and response shapes for the internal admin API. Handlers type mappers as
+// `v.InferOutput<typeof schema>`, and nothing is translated. Only the internal document uses them.
 
 const USER_ROLES = Object.values(ROLES_ENUM);
 
@@ -136,10 +134,8 @@ export const adminCmsEntryListSchema = v.object({
 });
 
 // ---------------------------------------------------------------------------
-// Suspension and the registration blocklist.
-//
-// The two request bodies spread `banDecisionFields`, the same field set the admin form and the
-// server actions use, so the notification default is declared exactly once in the codebase.
+// Suspension and the registration blocklist. The bodies spread `banDecisionFields`, the same fields
+// as the admin form and the server actions, so the notice default is defined once.
 // ---------------------------------------------------------------------------
 
 export const adminBanUserBodySchema = v.object(banDecisionFields);
@@ -220,11 +216,8 @@ export const adminBlockedEmailListSchema = v.object({
 });
 
 // ---------------------------------------------------------------------------
-// System maintenance.
-//
-// Only the two collection-scoped routes document a body. A route that documents one rejects a
-// request without it, so the routes with no field to fill take none at all — and `collection` is
-// optional, so a caller that wants every collection still has to send `{}`.
+// System maintenance. Only the two collection routes document a body, because a documented body is
+// required. `collection` is optional, so send `{}` for every collection.
 // ---------------------------------------------------------------------------
 
 export const adminSystemCollectionBodySchema = v.object({

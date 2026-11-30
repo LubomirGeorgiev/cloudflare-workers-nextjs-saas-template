@@ -1,8 +1,7 @@
 import type { OpenAPIV3_1 } from "openapi-types";
 
-// Neutral primitives for walking a generated OpenAPI 3.1 document. Both readers — the MCP tool
-// derivation and the docs view model — build on this, so neither depends on the other to enumerate
-// operations. Deliberately free of `server-only`, of policy, and of any runtime import.
+// Helpers to walk a generated OpenAPI 3.1 document, for the MCP tool derivation and the docs view
+// model. Keep this file free of `server-only`, policy, and runtime imports.
 
 /** Methods a documented operation can use, in the order the docs UI lists them. */
 export const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;

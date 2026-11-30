@@ -22,7 +22,7 @@ import {
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/config";
 import { generateSlug } from "@/utils/slugify";
 
-// `iconBody` is deliberately absent: a tree crosses to the client whole, and one copy of the SVG
+// `iconBody` is not here: a tree crosses to the client whole, and one copy of the SVG
 // per row is the same payload mistake `CmsCollectionListItem` drops `content` to avoid. The bodies
 // travel beside the tree, deduped by key — see `getCmsNavigationIconBodies`.
 export interface CmsNavigationTreeNode extends Omit<CmsNavigationItem, "iconBody"> {

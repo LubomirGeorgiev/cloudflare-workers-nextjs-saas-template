@@ -22,7 +22,7 @@ import { chunk } from "@/utils/chunk";
 import { mapInBatches } from "@/utils/map-in-batches";
 
 // The widest `limit` the Iconify search accepts. At this width the response is the complete match
-// set, not a ranked slice of it, which is what lets one call fill every group fairly.
+// set, not a ranked slice of it, so one call can fill every group fairly.
 const ICONIFY_MAX_SEARCH_LIMIT = 999;
 // Document requests in flight at once. The whole fan-out is bounded by the node cap divided by
 // `CMS_ICON_NAMES_PER_SET_REQUEST`, so this only paces it inside the subrequest budget.
@@ -56,12 +56,9 @@ async function fetchIconifyJson<T>(path: string): Promise<T> {
 }
 
 /**
- * The bodies behind a set of `{prefix}:{name}` keys, keyed by the key. One request per chunk of
- * names in a set — never one request per icon. A key we cannot render is absent from the result;
- * a transport failure throws, so an outage never looks like an empty answer.
- *
- * The chunk exists because the names ride in the query string: a first icon rollout over a full
- * tree would otherwise build one `icons=` list past the URL limit common proxies apply.
+ * The bodies of a set of `{prefix}:{name}` keys, with one request per chunk of names in a set. A key
+ * that cannot render is absent. A transport failure throws, so an outage does not look empty. Names
+ * go in the query string, so chunks keep the URL under common proxy limits.
  */
 export async function fetchIconBodies({ keys }: { keys: string[] }): Promise<Map<string, CmsIconBody>> {
   const namesByPrefix = new Map<string, Set<string>>();
@@ -153,12 +150,9 @@ async function writeCachedIconSearch(
 }
 
 /**
- * Icons matching `query`, with their sanitized bodies, grouped by icon set for the admin picker.
- *
- * One search call covers every set. It asks for the widest limit because a narrower one truncates
- * a globally ranked list — at `limit=64`, "home" comes back as 26 Material Symbols and 1 Lucide,
- * and the smaller sets vanish. Trimming per set happens here, before any body is fetched, so the
- * whole search costs one search request plus one document request per set that matched.
+ * Icons that match `query`, with sanitized bodies, grouped by set for the admin picker. Use the
+ * widest limit: a smaller one cuts a globally ranked list, and small sets disappear. Trim per set
+ * before any body fetch, so the cost is one search plus one document request per matching set.
  */
 export async function searchIcons({ query }: { query: string }): Promise<CmsIconSearchGroup[]> {
   const cacheKey = buildIconSearchCacheKey(query);

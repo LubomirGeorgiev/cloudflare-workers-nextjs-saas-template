@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { API_KEY_REVOCATION_MAX_MINUTES, OAUTH_GRANT_REVOCATION_MAX_MINUTES } from "@/constants"
 import {
   banUserSchema,
   type BanUserInput,
@@ -35,9 +36,6 @@ import {
 } from "@/schemas/admin-users.schema"
 import { banUserAction } from "../../_actions/user-ban-actions"
 import { BanDecisionFields } from "./ban-decision-fields"
-
-// The two reason fields are the whole design, not decoration. Two boxes with vague labels would be
-// worse than one box with a warning, so the labels say exactly where each one goes.
 
 export function BanUserDialog({
   userId,
@@ -69,7 +67,7 @@ export function BanUserDialog({
     },
     onSuccess: ({ data }) => {
       if (data?.noticeOutcome === "queue-failed") {
-        toast.warning("Account banned. The notice could not be queued; send it by hand.")
+        toast.warning("Account banned, but the notice wasn't queued. Send it by hand.")
       } else {
         toast.success(
           data?.noticeOutcome === "queued"
@@ -97,9 +95,10 @@ export function BanUserDialog({
         <DialogHeader>
           <DialogTitle>Ban this account</DialogTitle>
           <DialogDescription>
-            The account stays in the database. The person loses every way to sign in, and their API
-            keys and connected applications are revoked. Revocation is immediate here and takes up
-            to about 60 seconds to reach every location.
+            The account stays, but the person can&apos;t sign in, and their API keys and connected
+            apps are revoked. Revocation applies here at once and can take up to about{" "}
+            {Math.max(API_KEY_REVOCATION_MAX_MINUTES, OAUTH_GRANT_REVOCATION_MAX_MINUTES)} minutes
+            to reach every region.
           </DialogDescription>
         </DialogHeader>
 
@@ -115,8 +114,8 @@ export function BanUserDialog({
               externalReasonPlaceholder="Repeated chargebacks on this account."
               sendEmailLabel="Email the user about this ban"
               sendEmailDescription={
-                "Unchecking this bans the account silently. Emailing a confirmed fraudster " +
-                "invites bounces and spam complaints, which cost sender reputation."
+                "Uncheck to ban without a notice. For confirmed fraud, skip the email to avoid " +
+                "bounces and spam complaints."
               }
             />
 
@@ -135,8 +134,8 @@ export function BanUserDialog({
                   <div className="space-y-1 leading-none">
                     <FormLabel>Also block this address from registering again</FormLabel>
                     <FormDescription>
-                      Adds an ordinary blocklist entry. It stops new sign-ups at this address and
-                      bans nobody else.
+                      Adds the address to the blocklist. It blocks new sign-ups and team
+                      invitations for this address.
                     </FormDescription>
                   </div>
                 </FormItem>

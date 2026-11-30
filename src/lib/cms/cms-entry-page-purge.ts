@@ -81,7 +81,7 @@ interface CmsPagePurgeReads {
 
 /**
  * The reads one CMS invalidation needs: the trees of each purged navigation, and the blog list post
- * counts for a blog subtree. Pure, so the selector and its reads cannot drift. A root purge reads
+ * counts for a blog subtree. Pure, so the selector and its reads agree. A root purge reads
  * every tree, the blog counts, and every entry row, so the local delete reaches each known page.
  */
 export function selectCmsPagePurgeReads({
@@ -112,7 +112,7 @@ export function selectCmsPagePurgeReads({
 /**
  * Which pages one CMS invalidation drops. Pure: the caller does the reads it needs first.
  * It also names each known page under a subtree, because the local delete cannot match a prefix.
- * The rules are in "The purge, and why it runs before the warm" in `docs/edge-caching.md`.
+ * The rules are in "The purge" in `docs/edge-caching.md`.
  */
 export function selectCmsPagePurgeTargets({
   allEntries,

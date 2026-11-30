@@ -43,8 +43,8 @@ After `pnpm db:generate`, read the full generated SQL and the snapshot diff. If 
 `CREATE TABLE __new_*`, `INSERT INTO __new_* ... SELECT`, `DROP TABLE`, `PRAGMA foreign_keys=OFF`,
 or a `DROP COLUMN`/`ADD COLUMN` replacement pair — stop, do not apply or deploy.
 
-A rebuild in the diff almost always means schema/snapshot/history drift rather than a change that
-genuinely requires one. Find the drift, fix the source, and regenerate. Never hand-edit rebuild
+A rebuild in the diff almost always means drift between the schema, the snapshots, and the history.
+It is rarely a change that needs a rebuild. Find the drift, fix the source, and regenerate. Never hand-edit rebuild
 statements out of a generated migration, and never use `PRAGMA legacy_alter_table` or
 `defer_foreign_keys` to force one through.
 

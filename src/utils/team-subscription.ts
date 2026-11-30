@@ -87,10 +87,8 @@ interface TeamSubscriptionSlotParams {
   subscriptionId: string;
 }
 
-// Atomically claims the team's single subscription slot for a just-created subscription.
-// Concurrent subscribes each create an incomplete subscription; exactly one claim wins.
-// A false return means another attempt holds the slot — the caller must cancel its
-// subscription and converge on the winner's.
+// Claims the team's one subscription slot for a new subscription. Of concurrent subscribes, one
+// claim wins. On false, the caller must cancel its subscription and use the winner's.
 export async function claimTeamSubscription({
   teamId,
   subscriptionId,
@@ -249,10 +247,8 @@ function logLimitOverridesReset({
   }));
 }
 
-// Settles whatever subscription the team currently records so a new checkout can claim
-// the slot: blocks while one is genuinely active, cancels cancelable ones, and releases
-// ids Stripe has confirmed no longer exist. Shared by the subscribe/trial actions and the
-// trial-recovery service.
+// Settles the subscription that the team records, so a new checkout can take the slot. It blocks
+// on an active one, cancels a cancelable one, and releases ids that Stripe no longer knows.
 export async function settleRecordedSubscription({
   teamId,
   recordedSubscriptionId,
@@ -370,15 +366,9 @@ export async function syncStripeCustomerTeamName({
   });
 }
 
-// One free trial per team AND per user: the team stamp stops re-trialing the same team,
-// the user stamp stops farming trials by creating fresh teams. Stripe dashboard-granted
-// trials bypass this on purpose (support can always comp a customer).
-//
-// Also consults `team_trial_reservation` so the UI pre-check and the atomic gate
-// (acquireTrialAttempt) share one truth: an in-flight reservation for either the user
-// or the team means the trial is already spent, even before the `trialUsedAt` stamps land.
-// The reservation table is intentionally NOT in the relational schema, so it is queried
-// with the core builder; a single indexed `.limit(1)` keeps this cheap for RSC render.
+// One free trial per team and per user, so new teams cannot repeat a trial. Trials that staff grant
+// in Stripe skip this check. An in-flight row in `team_trial_reservation` also counts as a used
+// trial, so this check agrees with `acquireTrialAttempt`.
 export async function isTrialEligible({
   teamId,
   userId,
@@ -433,10 +423,8 @@ export async function reconcileTeamFromSubscription({
     ? await db.query.teamTable.findFirst({ where: { id: metadataTeamId } })
     : undefined;
 
-  // Trust the customer of record over metadata: if the metadata-resolved team is bound
-  // to a DIFFERENT Stripe customer, the teamId metadata is stale or forged — never write
-  // this subscription onto it. Fall through to resolving by the subscription's actual
-  // customer instead.
+    // Trust the customer of record over metadata. If the metadata team has a different Stripe
+    // customer, the teamId metadata is stale or forged, so resolve by the subscription's customer.
   if (team && team.stripeCustomerId && subscriptionCustomerId && team.stripeCustomerId !== subscriptionCustomerId) {
     console.warn("reconcileTeamFromSubscription: subscription customer does not match metadata team", {
       subscriptionId: subscription.id,

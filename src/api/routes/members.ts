@@ -18,8 +18,7 @@ type TeamMemberRecord = Awaited<
   ReturnType<typeof getTeamMemberManagementData>
 >["members"][number];
 
-// Typed against the documented schema, so renaming a field here without renaming it there (or
-// vice versa) is a compile error rather than a wrong public document with green CI.
+// Typed against the documented schema, so a field mismatch fails to compile.
 function toTeamMemberDto(member: TeamMemberRecord): v.InferOutput<typeof teamMemberSchema> {
   return {
     membershipId: member.id,
@@ -66,8 +65,8 @@ export const memberRoutes = new Hono<ApiEnv>()
       tags: [API_TAGS.members],
       summary: "Remove a team member",
       description:
-        "Removes a member from a team. Requires the `remove_members` permission on that team; " +
-        "the team owner can never be removed this way.",
+        "Removes a member from a team. Requires the `remove_members` permission on that team. " +
+        "You cannot remove the team owner.",
       scope: "members:write",
       audience: "team",
       responses: {

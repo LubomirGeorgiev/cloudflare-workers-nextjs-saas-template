@@ -37,11 +37,9 @@ export async function listConnectedApps(): Promise<ConnectedApp[]> {
   return listConnectedAppsForUser({ userId: session.userId });
 }
 
-// Identity comes from D1, not `lookupClient()`: a DCR client's KV record expires after 90 days
-// while its grants live on, and "Unknown app" is the one thing this page must never show. The
-// consent-time name is the last fallback — it is what the user actually approved.
-//
-// Carries no authorization of its own: only call it behind one (the owner's session, or admin).
+// Read the app identity from D1, not `lookupClient()`: a DCR client's KV record expires after 90
+// days, but its grants stay, and this page must not show "Unknown app". The last fallback is the
+// name at consent. This function does not authorize, so call it only behind a check.
 export async function listConnectedAppsForUser({ userId }: { userId: string }): Promise<ConnectedApp[]> {
   const helpers = getOAuthHelpers();
 
@@ -89,11 +87,9 @@ export async function revokeConnectedApp({ grantId }: { grantId: string }): Prom
   await revokeConnectedAppForUser({ grantId, userId: session.userId });
 }
 
-// The provider deletes the grant and every access token minted from it; the refresh token dies
-// with the grant. Effective immediately at the writing PoP, within ~60s everywhere else.
-//
-// Carries no authorization of its own: only call it behind one (the owner's session, or admin).
-// `revokeGrant` scopes the delete to `userId`, so a grant belonging to anyone else is a no-op.
+// The provider deletes the grant, its access tokens, and its refresh token. This takes effect at
+// once in the writing data center, and within about 60 s elsewhere. It does not authorize, and
+// `revokeGrant` limits the delete to `userId`.
 export async function revokeConnectedAppForUser({
   grantId,
   userId,
@@ -112,13 +108,9 @@ interface GrantCapSelection {
 }
 
 /**
- * Splits the account's grants into the ones this consent replaces and the ones it disconnects.
- *
- * Pure and shared, so the warning the consent screen shows and the eviction the approval performs
- * are the same decision: an off-by-one here would name one app and disconnect another.
- *
- * The client's own grants are `replaced`, never overflow: a consent mints one grant and drops the
- * old one, so those slots free themselves and must never count against the cap.
+ * Splits the account's grants into the ones this consent replaces and the ones it disconnects. The
+ * consent warning and the approval use this one function, so they name the same apps. The client's
+ * own grants are replaced, so they do not count against the cap.
  */
 export function selectGrantCapEvictions({
   apps,

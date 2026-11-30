@@ -23,7 +23,7 @@ export function EditAltText({ mediaId, currentAlt }: EditAltTextProps) {
 
   const { execute, isExecuting } = useAction(updateCmsMediaAction, {
     onSuccess: ({ data }) => {
-      toast.success("Alt text updated successfully");
+      toast.success("Alt text updated");
       warnAfterCmsWrite(data);
       setIsEditing(false);
       router.refresh();

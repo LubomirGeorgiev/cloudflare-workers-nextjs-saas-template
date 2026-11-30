@@ -6,14 +6,9 @@ import type { CollectionsUnion } from "@/../cms.config";
 import { getDB } from "@/db";
 import { cmsEntryTable } from "@/db/schema";
 
-// A deliberately thin index over `cms_entry` for the internal admin API.
-//
-// It does not go through `getFreshCmsCollection`, and that is not a shortcut around the service
-// layer: that function loads relations and filters by locale, neither of which an all-statuses,
-// all-locales staff index wants, and reaching it pulls `translation-staleness` -> `translate-entry`
-// -> the tiptap extension tree into the Worker API bundle and into the OpenAPI generator's import
-// graph. This is a projection, not a business rule; publishing, which *is* one, stays in
-// `entry/publishing.ts`, the one service the editor, the timer, and this API all publish through.
+// A small index over `cms_entry` for the internal admin API, over all statuses and locales. It does
+// not use `getFreshCmsCollection`, which filters by locale and would bring the TipTap tree into the
+// API bundle and the OpenAPI generator. Publishing stays in `entry/publishing.ts`.
 
 interface AdminCmsEntrySummary {
   id: string;

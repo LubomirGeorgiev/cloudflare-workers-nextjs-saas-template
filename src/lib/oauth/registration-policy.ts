@@ -28,7 +28,7 @@ const URI_METADATA_FIELDS = new Set([
 ]);
 const PROTOCOL_ARRAY_FIELDS = ["grant_types", "response_types"] as const;
 // RFC 7591 human-readable metadata may repeat with a `#lang` suffix. `jwks_uri` is machine-only,
-// so it is validated in its canonical form but deliberately has no localized twin.
+// so it is validated in its canonical form and has no localized variant.
 const LOCALIZABLE_METADATA_FIELDS = new Set([
   "client_name",
   "client_uri",
@@ -193,8 +193,7 @@ function displayFieldKind(field: string): "name" | "uri" | null {
   return base === "client_name" ? "name" : "uri";
 }
 
-// One pass over every key, so a canonical field and its localized variants can never drift apart —
-// forgetting one was previously only possible because they were validated by two separate loops.
+// One pass over every key, so a canonical field and its localized variants get the same checks.
 function validateDisplayMetadata(
   metadata: Record<string, unknown>,
 ): ClientRegistrationCallbackResult | null {

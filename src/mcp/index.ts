@@ -12,27 +12,22 @@ import { buildDerivedMcpServer } from "@/mcp/derived-server";
 import { mcpToolNameByOperationId, type McpToolDescriptor } from "@/mcp/derive-tools";
 import { requireMcpPrincipal } from "@/mcp/principal";
 
-// The remote MCP server. Tools are derived from the same OpenAPI document the docs UI reads, so a
-// fork that adds a REST endpoint gets an agent tool for free. Both credential types arrive the
-// same way: the OAuth provider validates them and puts the bearer props on the auth context.
-//
-// The registration plumbing lives in `./derived-server.ts`, shared with the internal server.
+// The remote MCP server. Its tools come from the OpenAPI document, so a new REST endpoint becomes a
+// tool. The OAuth provider validates both credential types. Shared code is in `./derived-server.ts`.
 
-const MISSING_CREDENTIAL = "The MCP endpoint requires an authenticated credential.";
+const MISSING_CREDENTIAL = "The MCP endpoint needs an authenticated credential.";
 
 // ---------------------------------------------------------------------------
 // Extension seam for downstream projects.
 //
-// Everything an endpoint can express already arrives as a derived tool. Register bespoke tools
-// here — ones with no REST equivalent — and gate them on the principal's scopes yourself.
+// Register tools that have no REST endpoint here. Check the principal's scopes yourself.
 // ---------------------------------------------------------------------------
 // oxlint-disable project/no-unused-module-exports -- Template extension point.
 // fallow-ignore-next-line unused-export -- Intentionally empty until a fork registers its own tools.
 export function registerCustomTools(__params: { server: McpServer; principal: ApiPrincipal }): void {}
 // oxlint-enable project/no-unused-module-exports
 
-// Keeps `tools/list` honest: a credential never sees a tool whose operation it could not call.
-// An operation declaring a scope outside the catalog fails closed rather than becoming public.
+// A credential sees only the tools it can call. An operation with an unknown scope is hidden.
 function isReachable({
   descriptor,
   principal,
@@ -40,16 +35,14 @@ function isReachable({
   descriptor: McpToolDescriptor;
   principal: ApiPrincipal;
 }): boolean {
-  // A team credential is refused every account-level operation whatever its scopes, so those tools
-  // are categorically dead for it: no argument makes them succeed. Team tools stay listed — only a
-  // wrong-team argument is refused, and that refusal names the credential's own team.
+  // A team credential can never call an account-level operation, so hide those tools. Keep team
+  // tools: only a wrong team id fails, and that error names the right team.
   if (principal.audience.type === "team" && descriptor.audience === "account") {
     return false;
   }
 
-  // An operation reaches this with no scope only when the document lists none for it, which the
-  // route-table audit pins to credential introspection — a GET that reports the caller's own
-  // grant. Listing that for every credential tells a confused caller what it holds.
+  // Only credential introspection has no scope (the route-table audit checks this). Show it to
+  // every credential.
   if (!descriptor.scope) {
     return true;
   }
@@ -57,7 +50,7 @@ function isReachable({
   return isApiScope(descriptor.scope) && hasScope(principal, descriptor.scope);
 }
 
-// Machine text, so untranslated. Tool names come from the derived map, so an override rename stays true.
+// Machine text, so English only. Tool names come from the derived map, so renamed tools stay correct.
 function serverInstructions(): string {
   const names = mcpToolNameByOperationId(apiDocument());
   const tool = (operationId: string) => names.get(operationId) ?? operationId;
@@ -68,8 +61,9 @@ function serverInstructions(): string {
     "A team tool takes the team `id`, not the team slug. A personal credential can get the ids " +
       `from ${tool("listTeams")} when that tool is listed.`,
     "The tool list shows only the tools that this credential can call. A missing scope hides a " +
-      "tool. A team credential sees no account tool. Some operations are not offered as tools. " +
-      "When a scope or the audience hides a tool that you need, ask the user for a different credential.",
+      "tool. A team credential sees no account tools. Some operations are not tools. " +
+      "If a scope or the audience hides a tool that you need, ask the user for a different " +
+      "credential.",
     "A failed call returns a stable error `code` and a `detail` that names the cause. Branch on " +
       "the code, and read the detail to decide the next step.",
   ].join("\n");
@@ -90,9 +84,8 @@ async function createMcpServer({ requestInfo }: { requestInfo?: Request }) {
   });
 }
 
-// Stateless Streamable HTTP; 2025-era clients keep working through the SDK's default legacy lane.
-// Origin/Host validation is left to the endpoint's own hostname because the request has already
-// passed through the entrypoint and the OAuth provider by the time it gets here.
+// Stateless Streamable HTTP. The SDK still supports 2025-era clients. No Origin/Host check here:
+// the entrypoint and the OAuth provider already handled the request.
 const mcpHandler = createMcpHandler(createMcpServer, {
   route: MCP_PATH,
   allowedOriginHostnames: "*",

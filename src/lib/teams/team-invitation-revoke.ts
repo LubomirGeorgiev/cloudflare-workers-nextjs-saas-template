@@ -6,10 +6,7 @@ import { ActionError } from "@/lib/action-error";
 import { eq, and, isNull } from "drizzle-orm";
 import { requireTeamPermission } from "@/utils/team-auth";
 
-// Revoking a pending invitation is gated on INVITE_MEMBERS — the same permission that creates
-// invitations — so anyone who can invite can also revoke, and no one else can. This keeps the
-// policy symmetric with creation and aligned with the TEAM_PERMISSIONS model rather than a
-// bespoke owner-only check.
+// Revoke needs INVITE_MEMBERS, the same permission as create, so anyone who can invite can revoke.
 export async function revokeTeamInvitation({
   teamId,
   invitationId,

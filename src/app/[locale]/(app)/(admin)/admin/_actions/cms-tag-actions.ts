@@ -27,10 +27,8 @@ function cmsTagPagePaths(slug?: string): string[] {
   return slug ? [CMS_TAGS_PAGE_PATH, `${CMS_TAGS_PAGE_PATH}/${slug}`] : [CMS_TAGS_PAGE_PATH];
 }
 
-// A tag mutation can change the admin list and every served locale's public tag pages (localized names live
-// on /blog/tags and /blog/tags/[slug]). Public pages are locale-prefixed "as-needed": the default locale is
-// unprefixed, others prefixed. With i18n disabled this collapses to the unprefixed paths only.
-// The `.md` twins are not purged here: `invalidateCmsTagGroupCaches` does it before its edge purge.
+// Tag names show on the public tag pages of every locale. The default locale has no path prefix.
+// `invalidateCmsTagGroupCaches` purges the `.md` twins, so this function skips them.
 function revalidateCmsTagPaths(slug?: string): void {
   revalidatePath("/admin/cms/tags");
 

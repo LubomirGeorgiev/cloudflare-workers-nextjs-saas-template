@@ -44,10 +44,9 @@ interface AcceptableInvitation {
   };
 }
 
-// Shared acceptance core. Assumes the caller already resolved the invitation and holds a
-// verified-email session. Guards, capacity enforcement, and the atomic write live here so no
-// accept path can skip them. Membership is created + invitation marked accepted in a single
-// atomic D1 batch with the joined-team cap enforced in the insert itself.
+// Shared acceptance core. The caller has resolved the invitation and holds a verified-email
+// session. All guards and the cap live here, so no accept path can skip them. One D1 batch creates
+// the membership under the joined-team cap and marks the invitation accepted.
 async function acceptResolvedInvitation({
   invitation,
   session,
@@ -103,10 +102,8 @@ async function acceptResolvedInvitation({
       throw new ActionError("CONFLICT", { key: "Client.Dashboard.Teams.errorAlreadyOnTeam" });
     }
 
-    // Inactive/expired membership grants no access (requireTeamAccess 404s such users), so
-    // throwing "already on team" would strand the invitee forever. The (teamId, userId) unique
-    // index forbids a second row, so reactivate the existing one under the invitation's role
-    // rather than inserting, and mark the invitation accepted.
+        // An inactive or expired membership grants no access, and the unique index forbids a second
+        // row. So reactivate it with the invitation's role and mark the invitation accepted.
     const reactivationRole = await resolveInvitationRole({
       db,
       teamId: invitation.teamId,
@@ -172,10 +169,8 @@ async function acceptResolvedInvitation({
     isSystemRole: Boolean(invitation.isSystemRole),
   });
 
-  // Atomic acceptance: one D1 batch (atomic) inserts the membership under the joined-team cap
-  // guard and marks the invitation accepted only when that membership now exists. A capped-out
-  // insert therefore never leaves an invitation marked accepted without a membership, and vice
-  // versa — the guard is authoritative, so no read-then-write pre-check is needed.
+    // One D1 batch inserts the membership under the joined-team cap and marks the invitation accepted
+    // only if the membership exists. So neither can exist without the other.
   const now = new Date();
   const nowSec = toUnixSeconds(now);
   const invitedAtSec = invitation.createdAt ? toUnixSeconds(new Date(invitation.createdAt)) : nowSec;

@@ -8,12 +8,9 @@ import {
 } from "@/constants";
 import { minMaxString, v, validationKey } from "@/lib/validation";
 
-// Field rules shared by more than one schema. A rule stated once here cannot drift between the
-// dashboard form, the server action, and the public API that all validate the same value.
-//
-// Every rule is bounded. A string field with no ceiling lets any caller decide how much CPU, D1
-// row, and KV value budget a single request spends, so identifiers and tokens take the shared
-// caps below rather than being left open.
+// Field rules that more than one schema uses, so the form, the server action, and the API validate
+// a value the same way. Every rule has a maximum: an unbounded string lets a caller decide how much
+// CPU, D1, and KV a request uses.
 
 /** Opaque identifiers: our generated ids, Stripe ids, credential ids, grant ids. */
 export function idField(message?: string) {

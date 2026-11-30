@@ -56,13 +56,9 @@ export async function getIssuanceThrottleResponse({
   }
 }
 
-// The provider answers a bad or missing credential itself, without ever calling the wrapped
-// handler, so this is the only place that sees an API/MCP authentication failure. Charging the
-// anonymous bucket here is what actually bounds credential spraying.
-//
-// Returns the response to send: the 429 once the bucket is gone, otherwise the provider's own
-// rejection with the bucket stated on it, so a client watches its attempts drain instead of
-// discovering the ceiling by hitting it.
+// The provider rejects a bad credential without calling the wrapped handler, so this is the only
+// place that sees an API or MCP authentication failure. It counts the anonymous bucket and returns
+// the 429, or the provider's rejection with the rate-limit headers added.
 // fallow-ignore-next-line unused-export -- Reached through a lazy `import()` in worker-entrypoint.ts.
 export async function getAnonThrottleResponse({
   request,

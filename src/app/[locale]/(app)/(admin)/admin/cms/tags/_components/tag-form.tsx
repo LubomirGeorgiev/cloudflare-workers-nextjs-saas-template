@@ -41,7 +41,7 @@ export function TagForm({ mode, tag }: TagFormProps) {
 
   const { execute: createTag, isExecuting: isCreating } = useAction(createCmsTagAction, {
     onSuccess: ({ data }) => {
-      toast.success("Tag created successfully");
+      toast.success("Tag created");
       warnAfterCmsWrite(data);
       router.push("/admin/cms/tags");
     },
@@ -51,7 +51,7 @@ export function TagForm({ mode, tag }: TagFormProps) {
   });
   const { execute: updateTag, isExecuting: isUpdating } = useAction(updateCmsTagAction, {
     onSuccess: ({ data }) => {
-      toast.success("Tag updated successfully");
+      toast.success("Tag updated");
       warnAfterCmsWrite(data);
       router.push("/admin/cms/tags");
     },
@@ -61,7 +61,7 @@ export function TagForm({ mode, tag }: TagFormProps) {
   });
   const { execute: deleteTag, isExecuting: isDeleting } = useAction(deleteCmsTagAction, {
     onSuccess: ({ data }) => {
-      toast.success("Tag deleted successfully");
+      toast.success("Tag deleted");
       warnAfterCmsWrite(data);
       router.push("/admin/cms/tags");
     },
@@ -230,10 +230,9 @@ export function TagForm({ mode, tag }: TagFormProps) {
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogTitle>Delete this tag?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This action cannot be undone. This will permanently delete the tag
-                  and remove it from all associated entries.
+                  This removes the tag from every entry that uses it. You can&apos;t undo this.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

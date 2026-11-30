@@ -61,8 +61,8 @@ export function BlockedEmailsTable() {
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold">Blocked emails</h1>
             <p className="text-sm text-muted-foreground">
-              Patterns that cannot create an account, newest first. An existing account is stopped
-              by a ban instead.
+              Email patterns that can&apos;t create an account. Existing accounts aren&apos;t
+              affected. To stop one, ban it from the Users page.
             </p>
           </div>
           <AddBlockedEmailDialog onAdded={reload} />

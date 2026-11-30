@@ -4,10 +4,8 @@ import { SITE_URL } from "@/constants";
 import type { Locale } from "@/i18n/config";
 import { localizedPathname } from "@/i18n/localized-pathname";
 
-// Concatenates instead of `new URL(path, SITE_URL)` on purpose: when SITE_URL carries its own base path
-// (e.g. hosted under a subpath), an absolute pathname passed to `new URL` replaces that base path and
-// silently drops it. Joining the strings preserves it; the slash trimming/prefixing just guards against a double or missing separator between the two parts.
-// `baseUrl` replaces SITE_URL when a caller must stay on the request host (see request-site-url.ts).
+// Join strings, not `new URL(path, SITE_URL)`: an absolute path in `new URL` drops a base path in
+// SITE_URL. `baseUrl` replaces SITE_URL when a caller must stay on the request host.
 export function absoluteLocalizedUrl({
   pathname,
   locale,

@@ -46,104 +46,101 @@ const GLOBAL_ACTIONS = [
   {
     key: "rebuild-all" as ActionKey,
     icon: Search,
-    title: "Rebuild All Search Indexes",
+    title: "Rebuild all search indexes",
     description:
-      "Rebuilds search indexes for all searchable collections. Run this after bulk content changes.",
+      "Rebuilds the search index of every searchable collection. Use it after a bulk content change.",
     variant: "outline" as const,
     confirm: {
       input: { type: "rebuild-search-index" } satisfies SystemActionInput,
       title: "Rebuild all search indexes?",
-      description:
-        "This rebuilds search indexes for every searchable collection. It can take a moment after large content updates.",
+      description: "This can take a while when there is a lot of content.",
     },
   },
   {
     key: "clear-search-cache-all" as ActionKey,
     icon: RefreshCw,
-    title: "Clear Search Cache",
+    title: "Clear search cache",
     description:
-      "Removes cached search results for all collections. New queries will re-run against the index.",
+      "Clears cached search results. Use it when search shows old results but the index is current.",
     variant: "outline" as const,
     confirm: {
       input: { type: "clear-search-cache" } satisfies SystemActionInput,
-      title: "Clear search cache for all collections?",
-      description:
-        "Cached search results will be removed. The next searches will read fresh data from the indexes.",
+      title: "Clear the search cache?",
+      description: "The next searches read from the indexes again.",
     },
   },
   {
     key: "clear-cms-cache" as ActionKey,
     icon: Database,
-    title: "Clear CMS Cache",
+    title: "Clear CMS cache",
     description:
-      "Revalidates cached CMS content. Pages will re-fetch from the database on the next request.",
+      "Clears cached CMS content and the pages built from it. Use it when a published change doesn't show.",
     variant: "outline" as const,
     confirm: {
       input: { type: "clear-cms-cache" } satisfies SystemActionInput,
-      title: "Clear all CMS cache?",
+      title: "Clear the CMS cache?",
       description:
-        "Cached CMS content will be revalidated. Traffic may briefly hit the database until caches warm again.",
+        "Pages load CMS content from the database again. Database load goes up until the cache fills.",
     },
   },
   {
     key: "purge-vinext-kv-cache" as ActionKey,
     icon: Trash2,
-    title: "Purge Vinext KV Cache",
+    title: "Purge Vinext KV cache",
     description:
-      "Deletes every Vinext data-cache and Markdown page-cache key in KV. Cache entries rebuild on demand.",
+      "Deletes the cached page data and Markdown pages in KV. Use it when old data stays after a deploy.",
     variant: "destructive" as const,
     confirm: {
       input: { type: "purge-vinext-kv-cache" } satisfies SystemActionInput,
       title: "Purge the Vinext and Markdown KV caches?",
-      description: `This permanently deletes every KV key matching ${VINEXT_CACHE_PREFIX}* or ${MARKDOWN_PAGE_CACHE_PREFIX}*. Cached pages and data will be rebuilt as they are requested.`,
+      description: `This deletes every KV key that starts with ${VINEXT_CACHE_PREFIX} or ${MARKDOWN_PAGE_CACHE_PREFIX}. Pages rebuild them on the next request.`,
       destructive: true,
     },
   },
   {
     key: "purge-workers-cdn-cache" as ActionKey,
     icon: Globe,
-    title: "Purge Workers CDN Cache",
+    title: "Purge Workers CDN cache",
     description:
-      "Purges Workers Caching only: sitemap, robots, llms.txt, OpenGraph cards, /markdown/*, docs search, and the OpenAPI document. Never the stored HTML pages, never KV.",
+      "Clears the cached sitemap, robots.txt, llms.txt, OpenGraph images, Markdown pages, docs search, and OpenAPI document. Use it when one of them is out of date.",
     variant: "destructive" as const,
     confirm: {
       input: { type: "purge-workers-cdn-cache" } satisfies SystemActionInput,
-      title: "Purge the entire Workers CDN cache?",
+      title: "Purge the Workers CDN cache?",
       description:
-        "This invalidates every machine response Workers Caching holds for this zone — the sitemap, robots.txt, llms.txt, the OpenGraph cards, /markdown/* and the .md twins, the docs search responses, and the OpenAPI document. Those responses miss until they warm again. It does not clear the stored anonymous HTML pages, and it deletes no KV key.",
+        "These responses load from the Worker again until the cache refills. Stored HTML pages and KV don't change.",
       destructive: true,
     },
   },
   {
     key: "purge-edge-html-cache" as ActionKey,
     icon: FileCode,
-    title: "Purge Edge HTML Cache",
+    title: "Purge edge HTML cache",
     description:
-      `Deletes the stored anonymous HTML pages from the Cache API. With the zone purge, every data center; without it, this one, and copies elsewhere expire within ${EDGE_HTML_CACHE_TTL_MINUTES} minutes. Never KV, never Workers Caching.`,
+      "Deletes the stored HTML pages that signed-out visitors get. Use it after you change a var or a secret.",
     variant: "destructive" as const,
     confirm: {
       input: { type: "purge-edge-html-cache" } satisfies SystemActionInput,
       title: "Purge the stored edge HTML pages?",
       description:
-        `This deletes every stored anonymous page from the Cache API in the data center that runs the purge — with Smart Placement, the one that holds them. With the zone purge configured, it also deletes every stored page in every other location. Without it, a copy in any other location expires within ${EDGE_HTML_CACHE_TTL_MINUTES} minutes. Use it after you change a var or a secret. It does not touch KV and it does not touch Workers Caching.`,
+        `This deletes the stored pages in this data center. If the zone purge is set up, it also clears every other data center. If not, copies elsewhere expire within ${EDGE_HTML_CACHE_TTL_MINUTES} minutes.`,
       destructive: true,
     },
   },
   {
     key: "purge-cloudflare-cdn-cache" as ActionKey,
     icon: Cloud,
-    // Hidden without the credential, so the copy still names it: an admin who cannot find the card
-    // reads the same requirement in the internal API description and in the deploy workflow.
+    // Hidden when the zone purge isn't configured. `ZonePurgeMissingAlert` shows the setup.
     availabilityKey: "purgeCloudflareCdnCache" as const,
-    title: "Purge Cloudflare CDN Cache",
+    title: "Purge Cloudflare CDN cache",
     description:
-      "Purges the whole zone cache at Cloudflare: every URL the Worker serves, and the Cache API page copies in every data center. Workers Static Assets (/_next/static/*) keep their own cache and stay cached. Global, the same purge the deploy step runs.",
+      "Purges the whole Cloudflare zone cache, like the deploy step does. Use it when the other purges aren't enough.",
     variant: "destructive" as const,
     confirm: {
       input: { type: "purge-cloudflare-cdn-cache" } satisfies SystemActionInput,
       title: "Purge the whole Cloudflare zone cache?",
       description:
-        "This purges the zone cache at every location: every URL the Worker serves, and the stored HTML page copies in every data center. It does not reach the files that Workers Static Assets serves, such as /_next/static/*: those keep their own cache. It is the same purge the deploy workflow runs after a release. Every location refetches from the Worker afterwards, so expect a traffic spike and slower first responses. This action is unavailable until CLOUDFLARE_API_TOKEN with the Cache Purge permission, and the account id, are configured.",
+        "This purges the zone cache for every URL the Worker serves, in every data center. Files under /_next/static/* and responses in Workers Caching keep their cache; use the Purge Workers CDN cache action for those. Expect a traffic spike and slower first responses.",
       destructive: true,
     },
   },
@@ -152,7 +149,7 @@ const GLOBAL_ACTIONS = [
 type GlobalAction = (typeof GLOBAL_ACTIONS)[number];
 
 const DEFAULT_SYSTEM_ACTION_RESULT: SystemActionToast = {
-  message: "System maintenance task completed",
+  message: "Task finished.",
   partial: false,
 };
 
@@ -192,7 +189,7 @@ export function SystemActions({ availability }: { availability: AdminSystemActio
       setActiveAction(null);
     },
     onError: ({ error }) => {
-      toast.error(error.serverError?.message || "System maintenance task failed");
+      toast.error(error.serverError?.message || "Task failed.");
       setActiveAction(null);
     },
   });
@@ -222,10 +219,9 @@ export function SystemActions({ availability }: { availability: AdminSystemActio
               <Zap className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <CardTitle>System Actions</CardTitle>
+              <CardTitle>System actions</CardTitle>
               <CardDescription>
-                Maintenance tasks for CMS search indexes, data cache, stored edge HTML, and the
-                Workers and Cloudflare CDN caches.
+                Rebuild search indexes and clear caches.
               </CardDescription>
             </div>
           </div>

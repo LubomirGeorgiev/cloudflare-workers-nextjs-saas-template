@@ -48,7 +48,7 @@ interface AdminUserCredentials {
 }
 
 // Everything revocable that hangs off one account, in one read. The OAuth half is a KV scan, so
-// this is deliberately a single call the page can put behind its own Suspense boundary.
+// this is one call that the page can put behind its own Suspense boundary.
 export async function getUserCredentials({ userId }: { userId: string }): Promise<AdminUserCredentials> {
   await requireAdmin();
 

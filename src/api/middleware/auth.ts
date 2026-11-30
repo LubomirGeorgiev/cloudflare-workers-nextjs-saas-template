@@ -60,8 +60,7 @@ function unauthorized({
     Object.assign(problem.headers, rateLimitHeaders(quota));
   }
 
-  // RFC 9728: the path-suffixed resource metadata URL is how an MCP or OAuth client discovers
-  // the authorization server straight from a 401 and starts the connect dance unattended.
+  // RFC 9728: MCP and OAuth clients find the authorization server from this URL in a 401.
   const url = new URL(c.req.url);
   const resourceMetadata = `${url.origin}${OAUTH_PROTECTED_RESOURCE_PATH}${url.pathname}`;
 
@@ -72,9 +71,8 @@ function unauthorized({
   return toProblemResponse(problem);
 }
 
-// The only door into the API. Everything downstream runs inside `runWithPrincipal`, which is what
-// makes the existing `src/lib/**` service layer (requireVerifiedEmail, requireTeamPermission)
-// authorize bearer callers without a single per-function change.
+// The single auth entry for the API. Everything after it runs inside `runWithPrincipal`, so the
+// `src/lib/**` guards work for bearer callers without changes.
 export const apiAuth: MiddlewareHandler<ApiEnv> = async (c, next) => {
   // The span ends before `next()`, so it times the credential check and not the operation.
   const result = await withSpan({
@@ -100,8 +98,7 @@ export const apiAuth: MiddlewareHandler<ApiEnv> = async (c, next) => {
 };
 
 async function resolveApiAuth(c: Context<ApiEnv>): Promise<ApiAuthResult> {
-  // In-process dispatch (an MCP tool call) already established the principal before building the
-  // request, so it is reused rather than resolved a second time from a credential we do not carry.
+  // An in-process MCP tool call already set the principal, so reuse it.
   const inherited = getBearerPrincipal();
 
   if (inherited) {

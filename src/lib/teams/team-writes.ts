@@ -3,20 +3,16 @@ import "server-only";
 import { SYSTEM_ROLES_ENUM } from "@/constants/team-roles";
 import type { getDB } from "@/db";
 
-// Centralized raw-SQL write layer for race-safe conditional inserts and same-batch state changes.
-// These paths use native D1 prepared statements so SQL, bind ordering, and D1 result metadata stay
-// explicit in one place. The drizzle schema shape (including commonColumns) is otherwise re-encoded
-// by hand at each call site, where a positional mismatch or forgotten column is a silent runtime
-// failure rather than a type error.
+// Raw-SQL writes for race-safe conditional inserts and same-batch state changes. They use D1
+// prepared statements, so SQL and bind order are in one place. A column mismatch in hand-written
+// SQL fails at runtime, not at type check.
 
 type D1Client = ReturnType<typeof getDB>["$client"];
 type D1PreparedStatement = ReturnType<D1Client["prepare"]>;
 type Bind = string | number | null;
 
-// A capacity guard is the `WHERE <predicate>` tail of a conditional INSERT ... SELECT, plus the
-// binds that predicate consumes (appended after the row values). Because the guard is evaluated
-// inside the same statement as the insert, no concurrent request can pass a stale read-then-write
-// count. Use UNCONDITIONAL for an insert with no capacity constraint.
+// A capacity guard is the `WHERE <predicate>` of a conditional INSERT ... SELECT, plus its binds
+// after the row values. The guard runs in the same statement, so no stale count can pass.
 interface CapacityGuard {
   predicate: string;
   binds: Bind[];
@@ -24,12 +20,9 @@ interface CapacityGuard {
 
 const UNCONDITIONAL: CapacityGuard = { predicate: "1", binds: [] };
 
-// Capacity policy (explicit product decision): only a currently-active, unexpired membership
-// consumes a seat or a joined/owned-team slot. This mirrors the auth predicate
-// isMembershipCurrentlyActive (src/utils/team-membership.ts) and the invitation seat rule below
-// (expired invitations don't count) — a membership that grants no access must not hold capacity,
-// so a deactivated/expired row frees its slot rather than permanently reserving it. Every
-// membership COUNT here filters by this fragment; its single trailing `?` binds now (unix seconds).
+// Only an active, unexpired membership uses a seat or a team slot, the same rule as
+// `isMembershipCurrentlyActive`. A membership that grants no access must not hold capacity. Every
+// membership COUNT here uses this fragment. Its `?` binds now (unix seconds).
 const ACTIVE_MEMBERSHIP_PREDICATE = `"isActive" = 1 AND ("expiresAt" IS NULL OR "expiresAt" > ?)`;
 
 // An invitation holds a seat and can be accepted only while this holds. `isInvitationPending`
@@ -55,11 +48,9 @@ export function toUnixSeconds(date: Date): number {
   return Math.floor(date.getTime() / 1000);
 }
 
-// Detect a SQLite UNIQUE-constraint violation surfaced by D1 so callers can translate a
-// duplicate-membership / duplicate-invitation / slug race into a friendly error instead of a 500.
-// The unique indexes are the authoritative guard; this only maps the resulting error. Drizzle
-// wraps the D1 error in a "Failed query" Error with the real message on `cause`, so walk the cause
-// chain. Match only UNIQUE variants — a bare SQLITE_CONSTRAINT would also match foreign-key failures.
+// Detects a SQLite UNIQUE violation from D1, so callers can return a clear error for a duplicate
+// instead of a 500. Drizzle wraps the D1 error, so walk the `cause` chain. Match only UNIQUE: a bare
+// SQLITE_CONSTRAINT also matches foreign-key failures.
 export function isUniqueConstraintError(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current; depth++) {

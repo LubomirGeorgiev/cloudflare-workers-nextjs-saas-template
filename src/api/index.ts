@@ -20,13 +20,9 @@ const OPENAPI_ROUTE = "/openapi.json";
 // ---------------------------------------------------------------------------
 // Extension seam for downstream projects.
 //
-// Mount your own routers here (`app.route("/", myRoutes)`) and they inherit the whole chain:
-// bearer auth, the principal bridge into the service layer, per-credential rate limiting, and
-// problem+json errors.
-//
-// Declare each route with `...apiOperation({ ..., scope, audience, responses })` from
-// `@/api/operation`, spread ahead of its validators: that one declaration documents the operation,
-// exposes it as an MCP tool, and mounts its guard. The route table is audited for it.
+// Mount your own routers here (`app.route("/", myRoutes)`). They get bearer auth, rate limiting,
+// and problem+json errors. Declare each route with `...apiOperation({ ... })` from
+// `@/api/operation`, before its validators. A test checks the route table for it.
 // ---------------------------------------------------------------------------
 // oxlint-disable project/no-unused-module-exports -- Template extension point.
 // fallow-ignore-next-line unused-export -- Intentionally empty until a fork mounts its own routes.
@@ -39,9 +35,8 @@ function createApiApp(): ApiApp {
   app.onError(problemJsonErrorHandler);
   app.notFound(problemJsonNotFoundHandler);
 
-  // Registered before the auth middleware on purpose: Hono only applies middleware to routes
-  // registered after it, which is what keeps the discovery document publicly readable.
-  // The same methods the Worker's edge fast path answers, so the two surfaces agree.
+  // Keep this before the auth middleware, so the document stays public. Hono applies middleware
+  // only to routes added after it. The methods match the Worker's edge fast path.
   app.on([...API_OPENAPI_SPEC_METHODS], OPENAPI_ROUTE, async () => {
     // Lazy so this app never statically reaches the document the generator builds *from* this app,
     // and so no other route evaluates those bytes.

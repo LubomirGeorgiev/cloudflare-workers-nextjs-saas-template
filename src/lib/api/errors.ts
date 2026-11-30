@@ -9,15 +9,14 @@ import { RateLimitError, type RateLimitSnapshot } from "@/utils/with-rate-limit"
 
 export const PROBLEM_JSON_CONTENT_TYPE = "application/problem+json";
 
-// Machine clients branch on `code`, never on prose: the `Validation.*`/`Client.*` i18n catalogs
-// stay for humans, so nothing here is translated.
+// Clients branch on `code`, so nothing here is translated. The i18n catalogs are for the UI.
 const FALLBACK_CODE = "INTERNAL_SERVER_ERROR";
 const FALLBACK_STATUS = 500;
 const FALLBACK_DETAIL = "An unexpected error occurred.";
 const PROBLEM_TYPE_BASE = `${SITE_URL}${API_ERRORS_DOCS_PATH}`;
 
-// The registry every other table and the `/docs/api/errors` page derive from: a code added here
-// without a status, title, and detail row is a compile error, and the docs table gains its row.
+// The tables below and the `/docs/api/errors` page derive from this list. A new code without a
+// status, title, and detail row fails to compile.
 export const PROBLEM_CODES = [
   "INPUT_PARSE_ERROR",
   "BAD_REQUEST",
@@ -36,15 +35,11 @@ export type ProblemCode = (typeof PROBLEM_CODES)[number];
 interface ProblemDefinition {
   status: number;
   title: string;
-  /**
-   * RFC 9457 wants `detail` human-readable, and the MCP layer puts it straight in front of an
-   * agent, so a keyed ActionError resolves to prose here rather than leaking its catalog key.
-   */
+  /** RFC 9457 wants `detail` human-readable, and MCP shows it to agents as is. */
   detail: string;
 }
 
-// The whole catalog in one table: a new failure mode is one entry, and the `/docs/api/errors` page,
-// the OpenAPI error responses, and the runtime mapper all read this rather than parallel copies.
+// The `/docs/api/errors` page, the OpenAPI error responses, and the runtime mapper all read this.
 export const PROBLEM_BY_CODE: Record<ProblemCode, ProblemDefinition> = {
   INPUT_PARSE_ERROR: {
     status: 400,
@@ -98,8 +93,7 @@ export const PROBLEM_BY_CODE: Record<ProblemCode, ProblemDefinition> = {
   },
 };
 
-// An ActionError carries a free-form `code`, so every read of the table above goes through this:
-// an unregistered code degrades to the 500 row rather than to `undefined`.
+// An ActionError `code` is a free string. An unknown code maps to the 500 row.
 function problemForCode(code: string): ProblemDefinition {
   return (PROBLEM_CODES as readonly string[]).includes(code)
     ? PROBLEM_BY_CODE[code as ProblemCode]
@@ -186,9 +180,8 @@ export function actionErrorToProblem({ error, request }: ActionErrorToProblemPar
   if (error instanceof ActionError) {
     return buildProblem({
       code: error.code,
-      // Inline messages are author-written prose and pass through. A keyed error carries a catalog
-      // key, which must never reach this contractually human-readable field, so it resolves to the
-      // reason's own untranslated prose — falling back to the per-code sentence when unlisted.
+      // Inline messages are prose and pass through. A catalog key must not reach `detail`, so a
+      // keyed error uses its row in error-details.ts, or the per-code sentence.
       detail: error.messageKey
         ? resolveKeyedProblemDetail({
             messageKey: error.messageKey,
@@ -225,9 +218,8 @@ const REJECTED_BEARER_DETAIL =
   "OAuth client again.";
 
 /**
- * The OAuth provider refuses a bad or missing bearer token before any handler runs, with an OAuth
- * error body or no body. Callers branch on `code`, so that 401 becomes a problem document. The
- * provider's headers stay, because `WWW-Authenticate` is what starts the OAuth flow.
+ * The OAuth provider rejects a bad or missing bearer token with an OAuth body or no body. Convert
+ * that 401 to a problem document. Keep its headers: clients need `WWW-Authenticate` to start OAuth.
  */
 export function bearerRefusalToProblemResponse({
   request,

@@ -38,25 +38,19 @@ import { isLocalMode } from "./is-local";
 const EMAIL_SEND_SPAN_NAME = "app.email.send";
 const EMAIL_OUTCOME_ATTRIBUTE = "app.email.outcome";
 
-// The ban and unban notices are deliberately English only, and are the one documented exception
-// to "customer-facing email goes through the catalogs, with a row in every locale".
-//
-// The reason a staff member types is free English text. Wrapping English staff prose in
-// translated chrome produces a half-translated email, and staff cannot review copy they cannot
-// read. So the whole message is English, with no catalog rows. Do not "fix" this.
-//
-// A literal, not DEFAULT_LOCALE: a fork can change its default locale, and this copy stays
-// English either way.
+// The ban and unban notices are English only, the one exception to the catalog rule. Staff type
+// the reason in English, and a half-translated email reads badly. A literal, not DEFAULT_LOCALE,
+// because a fork can change its default locale.
 const BAN_EMAIL_LOCALE = "en";
 
-// "Contact support", never "reply to this email": the reply-to header is only set when
-// EMAIL_REPLY_TO is configured, and the copy has to read correctly when it is not.
+// Say "contact support", not "reply to this email": the reply-to header exists only when
+// EMAIL_REPLY_TO is set.
 const BAN_NOTICE_COPY = {
   title: `Your ${SITE_NAME} account has been suspended`,
   intro:
-    `Your ${SITE_NAME} account has been suspended. You can no longer sign in, and the API keys ` +
-    "and connected applications on your account have been revoked.",
-  subscriptionCancelled: "Any active subscription on the teams you own has been cancelled.",
+    `Your ${SITE_NAME} account has been suspended. You can't sign in, and your API keys and ` +
+    "connected apps have been revoked.",
+  subscriptionCancelled: "Active subscriptions on teams you own have been cancelled.",
   secondary: `If you believe this is a mistake, contact ${SITE_DOMAIN} support.`,
   footer: `This is an automated message from ${SITE_DOMAIN}.`,
 } as const;
@@ -64,13 +58,10 @@ const BAN_NOTICE_COPY = {
 const UNBAN_NOTICE_COPY = {
   title: `Your ${SITE_NAME} account has been restored`,
   intro: `Your ${SITE_NAME} account has been restored. You can sign in again.`,
-  // The point of this email: what did NOT come back. Without it the recipient returns to an
-  // account whose integrations are dead and whose team quietly dropped to the free plan.
-  notRestored:
-    "Some things were not restored automatically: the API keys and connected applications on " +
-    "your account were revoked and must be created again.",
+  // Tell the user what did not come back, so broken integrations and the free plan are no surprise.
+  notRestored: "Your API keys and connected apps were revoked and need to be set up again.",
   subscriptionCancelled:
-    "Any subscription on the teams you own was cancelled and must be set up again.",
+    "Paid subscriptions on teams you own were cancelled. Subscribe again to get them back.",
   secondary: `If you have any questions, contact ${SITE_DOMAIN} support.`,
   footer: `This is an automated message from ${SITE_DOMAIN}.`,
 } as const;
@@ -322,12 +313,10 @@ function buildEmailTemplate({
   const escapedGreeting = escapeHtml(greeting);
   const escapedIntro = escapeHtml(intro);
   const escapedFooterText = escapeHtml(footerText);
-  // Alt text, not a translated string: the product name is the same in every locale, so it needs
-  // no catalog row, and it is what the reader sees while remote images are still blocked.
+  // The product name is the same in every locale, so the alt text needs no catalog row.
   const escapedSiteName = escapeHtml(SITE_NAME);
 
-  // Every field goes through `escapeHtml` here and in `optionalBlocksHtml` only, which is what makes
-  // an admin-typed reason safe to render: this module is the one place that builds the markup.
+  // Escape every field here and in `optionalBlocksHtml`, so an admin-typed reason is safe in HTML.
   const { detailsHtml, ctaHtml, ctaFallbackHtml, secondaryHtml } = optionalBlocksHtml({
     details,
     detailsKeepLineBreaks,
@@ -409,9 +398,7 @@ function optionalBlocksHtml({
 export async function renderTransactionalEmail(
   payload: EmailSendJobPayload,
 ): Promise<TransactionalEmailOptions> {
-  // Resolved per case, not once above the switch: the ban and unban notices are fixed English
-  // and carry no `locale` field at all, so loading a message catalog for them would be dead work
-  // and would force a field onto their payloads purely to satisfy this call.
+  // Load the translator per case: the ban and unban notices are English and have no `locale`.
   switch (payload.template) {
     case EMAIL_TEMPLATE_TYPES.PASSWORD_RESET: {
       const { locale, t } = await getEmailTranslator(payload.locale);
@@ -507,8 +494,7 @@ export async function renderTransactionalEmail(
       };
     }
     case EMAIL_TEMPLATE_TYPES.BAN_NOTICE: {
-      // No `cta`, by design: there is nothing a suspended account should be invited to click, and
-      // a large black call-to-action button is the wrong tone for a suspension notice.
+      // No `cta`: a suspended account has nothing to click.
       const emailTemplate = buildEmailTemplate({
         locale: BAN_EMAIL_LOCALE,
         title: BAN_NOTICE_COPY.title,

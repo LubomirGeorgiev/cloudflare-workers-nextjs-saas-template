@@ -1,9 +1,6 @@
 /**
- * The tags the app purges cached content under.
- *
- * No runtime imports beyond two import-free leaves: the Worker entrypoint stamps the sitemap tag on
- * a hot path, so these names cannot live in `src/utils/cache.ts`, whose `server-only`/`next/cache`/
- * `ms` imports would join every cold isolate's startup graph. `src/utils/cache.ts` re-exports
+ * The tags that the app purges cached content by. The Worker entrypoint sets the sitemap tag on a
+ * hot path, so this module imports only import-free constants. `src/utils/cache.ts` re-exports
  * `CACHE_TAGS`.
  */
 

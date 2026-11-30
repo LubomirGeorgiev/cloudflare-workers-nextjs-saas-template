@@ -71,8 +71,7 @@ export function requiredString(message?: string) {
   return v.pipe(stringType(requiredMessage), v.minLength(1, requiredMessage));
 }
 
-// The length check sits ahead of the format check on purpose: the email pattern should never be
-// run against an unbounded string.
+// Check the length before the format, so the email pattern never runs on an unbounded string.
 export function emailString(message?: string) {
   return v.config(
     v.pipe(requiredString(), ...emailChecks(message)),
@@ -80,10 +79,8 @@ export function emailString(message?: string) {
   );
 }
 
-// Canonical email form used at every identity boundary (auth lookups, rate-limit keys, team
-// invitations). SQLite's unique index is case-sensitive, so differently cased spellings would
-// otherwise become distinct identities. `emailString()` validates but intentionally does not
-// normalize, so callers must canonicalize before comparing or storing.
+// The canonical email form for auth lookups, rate-limit keys, and invitations. The SQLite unique
+// index is case-sensitive. `emailString()` does not normalize, so normalize before compare or store.
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }

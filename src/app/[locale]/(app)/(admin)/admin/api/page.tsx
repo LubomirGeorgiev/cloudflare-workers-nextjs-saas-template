@@ -19,12 +19,8 @@ import { formatDate } from "@/utils/format-date";
 import { AdminApiKeysPanel } from "../_components/api/admin-api-keys-panel";
 import { AdminOAuthGrantsCard } from "../_components/api/admin-oauth-grants-card";
 
-// The one place the internal API and MCP surfaces are named. They are absent from the published
-// OpenAPI document, the RFC 9727 catalog, llms.txt, and the sitemap by construction — see
-// `ADMIN_SCOPES` in `src/lib/api/admin-scopes.ts` — so this page is where staff find them. The
-// operations themselves live in the machine-readable document, which only agents read.
-//
-// Staff tooling, so the copy is literal English, matching the rest of the admin subtree.
+// The only page that names the internal API and MCP endpoints. The public OpenAPI document, the
+// RFC 9727 catalog, llms.txt, and the sitemap leave them out.
 
 export const metadata = {
   title: "Internal API",
@@ -62,9 +58,9 @@ export default async function AdminApiPage() {
           <CardHeader>
             <CardTitle>{`${SITE_NAME} internal admin API`}</CardTitle>
             <CardDescription>
-              The internal REST API and MCP server. Both authenticate with an internal API key or an
-              OAuth access token that carries an <code className="font-mono text-xs">admin:*</code>{" "}
-              scope, and both re-check the admin role on every request.
+              The internal REST API and MCP server. Both accept an internal API key or an OAuth
+              access token with an <code className="font-mono text-xs">admin:*</code> scope. Both
+              check the admin role on every request.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
@@ -77,8 +73,8 @@ export default async function AdminApiPage() {
               <code className="font-mono text-xs">{`${SITE_URL}${ADMIN_MCP_PATH}`}</code>
             </p>
             <p className="text-muted-foreground">
-              Neither endpoint is advertised anywhere a client can discover it. Point an agent at
-              the MCP URL with an internal key as its bearer token.
+              These endpoints aren&apos;t advertised. To connect an agent, give it the MCP URL and an
+              internal key as its bearer token.
             </p>
           </CardContent>
         </Card>
@@ -117,8 +113,7 @@ export default async function AdminApiPage() {
           <CardHeader>
             <CardTitle>OpenAPI document for AI agents</CardTitle>
             <CardDescription>
-              The operations of this surface are described once, in the machine-readable document.
-              Hand that document to an agent instead of reading it here.
+              Every operation of the internal API. Give this document to an agent.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -133,21 +128,21 @@ export default async function AdminApiPage() {
               </a>
             </p>
             <p className="text-muted-foreground">
-              The URL returns the internal OpenAPI 3.1 document. It works while you are logged in as
-              an admin, so you can open it in the browser and save it.
+              The internal OpenAPI 3.1 document. While you&apos;re signed in as an admin, you can open
+              it in the browser and save it.
             </p>
             <p className="text-muted-foreground">
-              For an agent, create an internal API key above. Then either point an MCP client at the
-              MCP URL with the key as its bearer token — the tools come from this same document — or
-              give the agent the document and the REST base URL, and have it send{" "}
+              To connect an agent, create an internal API key above. Then point an MCP client at the
+              MCP URL with the key as its bearer token. Or give the agent this document and the REST
+              base URL, and have it send{" "}
               <code className="font-mono text-xs">Authorization: Bearer &lt;key&gt;</code> on every
-              call. For example:
+              call:
             </p>
             <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
               {`curl -H "Authorization: Bearer <key>" ${OPENAPI_URL}`}
             </pre>
             <p className="text-muted-foreground">
-              The endpoint is not advertised anywhere. Do not paste the key into a shared prompt.
+              Don&apos;t paste the key into a shared prompt.
             </p>
           </CardContent>
         </Card>

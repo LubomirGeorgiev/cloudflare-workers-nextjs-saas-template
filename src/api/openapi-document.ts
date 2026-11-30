@@ -30,12 +30,8 @@ function scopeCatalog(): Record<string, string> {
   );
 }
 
-// Declared per operation so the document states exactly which scope each operation needs. Phase 4
-// derives MCP tools from this metadata to filter `tools/list` by the caller's granted scopes.
-//
-// An empty scope list is not "no security": it still requires a credential, and says only that no
-// particular scope narrows it. `scopeOfOperation` reads that back as null, which is what keeps a
-// scope-less operation listed for every caller instead of hidden from all of them.
+// The scope each operation needs. MCP uses it to filter `tools/list` by the caller's scopes. An
+// empty list still needs a credential. `scopeOfOperation` reads it as null, so every caller sees it.
 export function securityForScope(scope?: ApiScope): OpenAPIV3_1.SecurityRequirementObject[] {
   const scopes = scope ? [scope] : [];
 
@@ -51,15 +47,16 @@ export function buildApiInfo(): OpenAPIV3_1.InfoObject {
     version: API_VERSION,
     description:
       `Public REST API for ${SITE_NAME}. Authenticate with a bearer API key or an OAuth 2.1 access token. ` +
-      "Scopes narrow what a credential may do; team permissions are still enforced per request. " +
-      "Errors are RFC 9457 problem documents whose `code` member is a stable, untranslated identifier. " +
-      "Every response carries `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` " +
-      "(seconds until the window resets) for the bucket the request was charged against.",
+      "Scopes limit what a credential can do. Team permissions also apply to each request. " +
+      "Errors are RFC 9457 problem documents with a stable `code`. " +
+      "When the rate limiter is available, responses have `RateLimit-Limit`, `RateLimit-Remaining`, " +
+      "and `RateLimit-Reset` (seconds until the window resets) headers for the limit the request " +
+      "counted against.",
   };
 }
 
-// Origin only: the Hono app is mounted at `API_V1_BASE_PATH`, so every path key already carries
-// the prefix. Repeating it here would make a conformant client resolve `/api/v1/api/v1/...`.
+// Origin only: each path key already has the `API_V1_BASE_PATH` prefix. With the prefix here too,
+// clients resolve `/api/v1/api/v1/...`.
 export function buildApiServers(): OpenAPIV3_1.ServerObject[] {
   return [{ url: SITE_URL, description: SITE_NAME }];
 }

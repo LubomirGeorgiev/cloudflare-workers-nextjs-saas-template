@@ -68,7 +68,7 @@ import {
 
 // One toast for the whole save: the result replaces the loading toast in place, away from Save.
 const ENTRY_SAVE_TOAST = { id: "cms-entry-save", position: CMS_WRITE_TOAST_POSITION } as const;
-const UNSAVED_CHANGES_MESSAGE = "You have unsaved changes. Are you sure you want to leave?";
+const UNSAVED_CHANGES_MESSAGE = "You have unsaved changes. Leave anyway?";
 
 // TipTap and ProseMirror are ~744 KiB of client references. Vinext preloads every client
 // reference on a cold isolate, so a static import here costs public pages CPU they never use.
@@ -205,7 +205,7 @@ export function CmsEntryForm({
       toast.loading(mode === "create" ? "Creating entry..." : "Updating entry...", ENTRY_SAVE_TOAST);
     },
     onSuccess: ({ data, input }) => {
-      toast.success("Entry created successfully", ENTRY_SAVE_TOAST);
+      toast.success("Entry created", ENTRY_SAVE_TOAST);
       warnAfterCmsWrite(data);
       form.reset(getSavedFormValues({ savedEntry: data, input }));
       router.replace(`/admin/cms/${collection}/${data.id}`);
@@ -221,7 +221,7 @@ export function CmsEntryForm({
       toast.loading("Updating entry...", ENTRY_SAVE_TOAST);
     },
     onSuccess: ({ data, input }) => {
-      toast.success("Entry updated successfully", ENTRY_SAVE_TOAST);
+      toast.success("Entry updated", ENTRY_SAVE_TOAST);
       warnAfterCmsWrite(data);
       form.reset(getSavedFormValues({ savedEntry: data, input }));
       router.refresh();
@@ -241,7 +241,7 @@ export function CmsEntryForm({
   const { execute: createTag, isExecuting: isCreatingTag } = useAction(createCmsTagAction, {
     onSuccess: ({ data }) => {
       if (data) {
-        toast.success(`Tag "${data.name}" created successfully`);
+        toast.success(`Tag "${data.name}" created`);
         warnAfterCmsWrite(data);
         // Option and selection land together: a Save before the list reloads still sends the tag,
         // and MultiSelect never holds a value it has no option for.
@@ -264,7 +264,7 @@ export function CmsEntryForm({
     onSuccess: ({ data }) => {
       if (data?.description) {
         form.setValue("seoDescription", data.description, { shouldDirty: true });
-        toast.success("SEO description generated successfully");
+        toast.success("SEO description generated");
       }
     },
   });
@@ -341,7 +341,7 @@ export function CmsEntryForm({
 
   const handleGenerateSeoDescription = useCallback(() => {
     if (!entry?.id) {
-      toast.error("Please save the entry first before generating SEO description");
+      toast.error("Save the entry before you generate an SEO description.");
       return;
     }
 
@@ -662,7 +662,7 @@ export function CmsEntryForm({
                         <FormControl>
                           <Input
                             {...field}
-                            placeholder="Enter a compelling title..."
+                            placeholder="Title"
                             className="text-lg"
                             onChange={(e) => {
                               field.onChange(e);
@@ -863,7 +863,7 @@ export function CmsEntryForm({
                           />
                         </FormControl>
                         <FormDescription>
-                          Entry will be automatically published at this date and time
+                          The entry is published automatically at this date and time.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

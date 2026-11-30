@@ -13,29 +13,21 @@ interface ApiKeyLivenessParams {
   table?: typeof apiKeyTable;
 }
 
-/**
- * The same rule as `isLiveApiKey`, spelled in raw SQL for the capacity guard inside the INSERT.
- * `liveness.test.ts` renders the two and fails when they drift apart.
- */
+/** `isLiveApiKey` as raw SQL, for the limit check inside the INSERT. `liveness.test.ts` compares them. */
 export const LIVE_API_KEY_SQL =
   `(("revokedAt" IS NULL) AND (("expiresAt" IS NULL) OR "expiresAt" > ?))`;
 
 /**
- * The one rule for "a key its holder can still use": not revoked, and not past its own expiry.
- *
- * Every listing, count, and capacity check answers to it, so a fork that changes what "live" means
- * changes it here and nowhere else. Pass the same `now` to both halves of one decision.
+ * A key is live when it is not revoked and not expired. Every listing, count, and limit check uses
+ * this. Pass the same `now` to both halves of one decision.
  */
 export function isLiveApiKey({ now, table = apiKeyTable }: ApiKeyLivenessParams): SQL {
   return sql`(${isNull(table.revokedAt)} and (${isNull(table.expiresAt)} or ${gt(table.expiresAt, now)}))`;
 }
 
 /**
- * The exact complement of `isLiveApiKey`, which is what the retention sweep deletes.
- *
- * Exact matters: a row that was neither live nor dead would be invisible on every surface and
- * collected by nothing, so it would sit in D1 forever. Negated rather than restated, so it cannot
- * drift. A key expiring at exactly `now` is already refused by `isLiveApiKey`, so it is dead here.
+ * The exact negation of `isLiveApiKey`: the keys that the retention sweep deletes. A row that is
+ * neither live nor dead would stay in D1 forever.
  */
 export function isDeadApiKey(params: ApiKeyLivenessParams): SQL {
   return not(isLiveApiKey(params));

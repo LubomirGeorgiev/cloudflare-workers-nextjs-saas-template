@@ -1,11 +1,7 @@
 /**
- * Geometry of the brand mark: three isometric planes cascading up-right on a 32x32 grid, and the
- * one place a fork edits to move the artwork. `src/app/icon.svg`, `src/app/favicon.ico`,
- * `public/logo.svg`, and `public/logo.png` are written from `renderLogoSvg` below by
- * `pnpm logo:generate`, which also stamps `logo-version.ts` next to this file;
- * `tools/logo-assets.test.ts` fails on drift. Never import that stamp back here: the generator
- * loads this module to write it, so the import would leave a deleted stamp unrecreatable.
- * `logo-url.ts` reads it instead.
+ * Geometry of the brand mark. Edit only this file to change the artwork, then run
+ * `pnpm logo:generate`. Do not import `logo-version.ts` here: the generator loads this module to
+ * write that file, so a deleted stamp could not be created again.
  */
 
 export const LOGO_VIEW_BOX = "0 0 32 32"

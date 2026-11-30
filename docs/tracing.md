@@ -2,7 +2,7 @@
 
 How the Worker opens custom spans, names them, and records their result. The Workers runtime
 already traces each invocation, each binding call, and each outbound `fetch`. A custom span adds
-the one fact that the runtime cannot know: what the app decided.
+what the runtime cannot know: what the app decided.
 
 ## One helper
 

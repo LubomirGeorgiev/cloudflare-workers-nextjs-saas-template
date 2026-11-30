@@ -38,7 +38,7 @@ export function TagLocaleSwitcher({
         return;
       }
       if (aiEnabled && !data.aiTranslated) {
-        toast.warning("Created as a copy — AI translation was unavailable. Translate it manually.", {
+        toast.warning("AI translation isn't available. Created a copy to translate by hand.", {
           id: toastIdRef.current,
         });
       } else {

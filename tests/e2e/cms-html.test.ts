@@ -74,7 +74,7 @@ test("edits the shared alert view and refreshes the cached public output", async
       await fillAppLabel({ label: "Alert title", value: "Updated <title>" });
       await fillAppLabel({ label: "Alert body", value: "Updated first line\nUpdated second line" });
       await clickAppRole("button", "Save Changes", { exact: true });
-      await expectAppToast("Entry updated successfully");
+      await expectAppToast("Entry updated");
       const response = await fetchAppPath(`/blog/${slug}`);
       expect(response.status).toBe(200);
       const html = await response.text();

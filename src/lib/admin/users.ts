@@ -10,14 +10,9 @@ import { isBanned } from "@/lib/account/ban";
 import { revokeInternalApiKeysForUser } from "@/lib/admin/admin-api-keys";
 import { updateAllSessionsOfUser } from "@/utils/kv-session";
 
-// Shared user administration, so the admin panel actions and the internal REST/MCP surface run one
-// code path instead of each querying D1 their own way.
-//
-// Deliberately *not* self-authenticating, unlike `createApiKey`. The two doors authorize
-// differently — the panel with a cookie session (`requireAdmin`) and the internal API with a bearer
-// credential (`assertAdminPrincipal`, which also re-reads the live role) — so authorization stays
-// at the door and this module stays a pure data layer. Never mount one of these on a route without
-// a guard ahead of it.
+// User administration for the admin panel and the internal REST and MCP surface. These functions do
+// not authorize: the panel uses `requireAdmin` and the internal API uses `assertAdminPrincipal`.
+// Always put a guard in front of them.
 
 /** Projection every admin listing shows; never widens to the password or token columns. */
 const ADMIN_USER_COLUMNS = {
@@ -38,7 +33,7 @@ export interface AdminUserSummary {
   name: string | null;
   role: UserRole;
   /**
-   * Email verification, and only that. Deliberately NOT widened to mean "banned": it is already
+   * Email verification only. Do not widen it to mean "banned": it is already
    * published in `adminUserSchema`, so adding a field is compatible and redefining one is not.
    */
   status: "active" | "inactive";
@@ -220,9 +215,8 @@ function logDemotionCleanupFailure(step: string) {
   };
 }
 
-// Imported on demotion, never at module scope. The grant module reaches the OAuth provider, which
-// pulls `cloudflare:workers` in through a node_modules dependency the build-time OpenAPI generator
-// cannot resolve outside workerd — and this file is on that generator's module graph.
+// Import on demotion only. The grant module imports `cloudflare:workers` through the OAuth provider,
+// and the build-time OpenAPI generator, which imports this file, cannot resolve it outside workerd.
 async function revokeInternalOAuthGrants(userId: string): Promise<number> {
   const { revokeInternalOAuthGrantsForUser } = await import("@/lib/admin/admin-oauth-grants");
 
@@ -230,28 +224,9 @@ async function revokeInternalOAuthGrants(userId: string): Promise<number> {
 }
 
 /**
- * Change a user's role. This is the only path in the app that writes `user.role`; the column has no
- * other writer, so anything else is a direct database edit.
- *
- * Three things have to happen, in this order:
- *
- * 1. Write the row. The internal API's guard re-reads the role from D1 on every request, so an
- *    admin credential loses its power here — before any cache is touched.
- * 2. Revoke the user's internal credentials when they are no longer an admin: their API keys and
- *    their OAuth grants alike. Step 1 already made both powerless, but a powerless credential is
- *    still live. An internal key is invisible to its owner — the owner-facing listings exclude it
- *    and `/admin/api` needs the role they just lost — and a grant still shows `admin:*` on their
- *    account settings and would come back on a later promotion with no fresh consent.
- * 3. Refresh sessions, which is also the one purge site for bearer snapshots. It must come last,
- *    or the revoked credentials' snapshots outlive their revocation until the cache TTL lapses.
- *
- * Step 2 runs whenever the new role is not admin, rather than only on an admin-to-user transition.
- * A user who was never an admin cannot hold either credential, so the reads find nothing — and if
- * one ever did survive a direct database demotion, this repairs it.
- *
- * Promotion is guarded first: this and `banUser` are the two writes that can break the invariant
- * "a banned account is never an admin", so both refuse. Demotion of a banned account stays allowed
- * — it only ever moves toward the invariant.
+ * The only code that writes `user.role`. Order: write the role, revoke internal keys and grants,
+ * then refresh sessions last so no bearer snapshot outlives its revocation. A banned account cannot
+ * be promoted. See "The internal admin surface" in docs/api-and-mcp-internals.md.
  */
 export async function setUserRole({
   userId,

@@ -299,10 +299,10 @@ export function CmsEntriesTable({
       <AlertDialog open={deleteEntryId !== null} onOpenChange={(open) => !open && setDeleteEntryId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone.{" "}
-              {describeEntryDelete(willDeleteTranslationGroup ? translationSiblingCount : 0)}
+              {describeEntryDelete(willDeleteTranslationGroup ? translationSiblingCount : 0)} You
+              can&apos;t undo this.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

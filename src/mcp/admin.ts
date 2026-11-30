@@ -14,20 +14,13 @@ import { buildDerivedMcpServer } from "@/mcp/derived-server";
 import type { McpToolDescriptor } from "@/mcp/derive-tools";
 import { requireMcpPrincipal, resolveMcpPrincipal } from "@/mcp/principal";
 
-// The internal MCP server. Same derivation and the same plumbing as the public one in `./index.ts`
-// — a different document and a different app, which is the whole reason those are two artifacts.
-//
-// Unadvertised: this endpoint is absent from the RFC 9727 catalog, from llms.txt, and from every
-// `WWW-Authenticate` challenge the public surface sends. Staff find it on the admin panel page.
-// The refusal below keeps that property: it adds no challenge header and names no endpoint.
+// The internal MCP server. It works like `./index.ts`, with the admin document and app. No public
+// list or `WWW-Authenticate` challenge names it; staff find it in the admin panel. The error below
+// also adds no challenge header.
 
-const MISSING_CREDENTIAL = "The admin MCP endpoint requires an authenticated credential.";
+const MISSING_CREDENTIAL = "The admin MCP endpoint needs an authenticated credential.";
 
-/**
- * Fails closed. Every internal operation declares an `admin:*` scope, so a descriptor whose scope
- * is missing or outside the internal catalog is a document this code does not understand — it is
- * dropped rather than offered.
- */
+/** Every internal operation has an `admin:*` scope. Drop a tool with no scope or another scope. */
 function isReachable({
   descriptor,
   principal,
@@ -42,10 +35,7 @@ function isReachable({
   return principal.scopes.includes(descriptor.scope);
 }
 
-/**
- * The session is authorized at the HTTP boundary below, so this only re-reads who the caller is.
- * A non-admin credential therefore never reaches a single tool listing.
- */
+/** The HTTP check below already rejects non-admins, so this only reads who the caller is. */
 async function createAdminMcpServer({ requestInfo }: { requestInfo?: Request }) {
   const principal = await requireMcpPrincipal({ missingCredentialMessage: MISSING_CREDENTIAL });
 
@@ -59,19 +49,16 @@ async function createAdminMcpServer({ requestInfo }: { requestInfo?: Request }) 
   });
 }
 
-// Stateless Streamable HTTP, matching the public server. Origin/Host validation is left to the
-// endpoint's own hostname because the request has already passed through the entrypoint and the
-// OAuth provider by the time it gets here.
+// Stateless Streamable HTTP, like the public server. No Origin/Host check here: the entrypoint and
+// the OAuth provider already handled the request.
 const adminMcpHandler = createMcpHandler(createAdminMcpServer, {
   route: ADMIN_MCP_PATH,
   allowedOriginHostnames: "*",
 });
 
 /**
- * Authorization runs here rather than in the factory, and that placement is the point:
- * `createMcpHandler` awaits the factory inside a `try` and maps any throw to HTTP 500 with JSON-RPC
- * `-32603`, so an expected refusal would read as an outage. Here it becomes the same problem+json
- * document the REST surface answers with, and the handler never runs.
+ * Check access here, not in the factory. `createMcpHandler` turns a factory throw into HTTP 500,
+ * so a normal auth error would look like an outage. Here it becomes a problem+json response.
  *
  * @returns the refusal response, or `null` when the caller may open a session.
  */
@@ -83,16 +70,15 @@ async function refuseUnauthorized({
   ctx: ExecutionContext;
 }): Promise<Response | null> {
   try {
-    // The OAuth provider validated the credential and left its props on `ctx`. They are read from
-    // there because the handler's own auth context does not exist until the factory runs.
+    // Read the props from `ctx`: the handler's auth context does not exist until the factory runs.
     const principal = await resolveMcpPrincipal(ctx.props);
 
     if (!principal) {
       throw new ActionError("NOT_AUTHORIZED", MISSING_CREDENTIAL);
     }
 
-    // Any internal scope opens a session; `isReachable` above then hides the tools this credential
-    // cannot call, and each call re-asserts its own scope through the route's own guard.
+    // Any internal scope opens a session. `isReachable` hides the tools that the credential cannot
+    // call, and each route checks its own scope again.
     await assertAnyAdminPrincipal({ principal });
 
     return null;

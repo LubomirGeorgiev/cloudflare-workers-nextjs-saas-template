@@ -212,10 +212,9 @@ async function getCachedCmsNavigationTree(
   return queryCmsNavigationTree({ navigationKey, status, locale, readCollection: getCmsCollection });
 }
 
-// The docs tree is the largest of the hot entries, so a warm isolate keeps it in memory. The three
-// arguments are the primitives the cache key uses, so the default key covers them, and the docs page
-// asks for the tree from the sidebar, the slug resolver, and the header root path in one render.
-// `getCmsNavigationRootPath` reads through here and needs no memo of its own.
+// The docs tree is the largest hot entry, so a warm isolate keeps it in memory. The default key
+// covers its three primitive arguments. One docs render reads the tree three times, and
+// `getCmsNavigationRootPath` reads through this memo.
 const cmsNavigationTreeMemo = createNavigationMemo({
   build: getCachedCmsNavigationTree,
   maxEntries: CMS_NAVIGATION_TREE_MEMO_ENTRIES,
@@ -535,7 +534,7 @@ export async function saveCmsNavigationTree({
   const existingPaths = new Map(existingItems.map((item) => [item.id, item.resolvedPath]));
   const submittedIds = new Set(remappedItems.map((item) => item.id));
 
-  // Before the D1 loop on purpose: a failed icon fetch or a refused upload must leave the stored
+  // Before the D1 loop, because a failed icon fetch or a refused upload must leave the stored
   // tree untouched.
   const { fetchKeys, uploadedSvgByKey, existingBodyByKey } = resolveNavigationIconBodies({
     items: remappedItems,
@@ -548,10 +547,8 @@ export async function saveCmsNavigationTree({
     ? await requireIconBodies({ keys: fetchKeys })
     : new Map<string, CmsIconBody>();
 
-  // Between them the three maps cover every key: `resolveNavigationIconBodies` routes each one to
-  // the stored tree, to `requireIconBodies`, or to the parser, and the last two refuse a key they
-  // cannot answer for. A gap here is a broken invariant, not a row to write with a key and no
-  // markup.
+    // The three maps cover every key: `resolveNavigationIconBodies` sends each key to one of them,
+    // and two of them refuse a key they cannot answer. So a missing key is a bug, not a row to write.
   const resolveSavedIconBody = (key: string): CmsIconBody => {
     const body = fetchedIconBodies.get(key)
       ?? uploadedIconBodies.get(key)

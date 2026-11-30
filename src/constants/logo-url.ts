@@ -1,8 +1,6 @@
 /**
- * Where the brand mark is served from, as opposed to how it is drawn. The URL carries the generated
- * version stamp, because mail proxies and crawlers cache by URL and a regenerated mark needs a new
- * one. Split from `logo.ts` because `pnpm logo:generate` loads that module to write the stamp: an
- * import back the other way would make a deleted stamp impossible to regenerate.
+ * The URL of the brand mark. It has the version stamp, because mail proxies and crawlers cache by
+ * URL. Separate from `logo.ts`, because `pnpm logo:generate` loads that module to write the stamp.
  */
 
 import { SITE_URL } from "@/constants";

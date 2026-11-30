@@ -173,11 +173,11 @@ test("replaces the save toast in place, so the Save button takes a second click"
     });
 
     await clickAppRole("button", "Save Changes");
-    await expectAppToast("Entry updated successfully");
+    await expectAppToast("Entry updated");
     await expectNoAppToast("Updating entry...");
 
     await clickAppRole("button", "Save Changes");
-    await expectAppToast("Entry updated successfully");
+    await expectAppToast("Entry updated");
   } finally {
     await queryLocalD1({ sql: `delete from cms_entry where id = ${sqlStringLiteral(entryId)};` });
   }

@@ -86,10 +86,8 @@ export const userTable = sqliteTable("user", {
 
 export type UserBanEventAction = "ban" | "unban";
 
-// Append-only record of every ban and unban. State lives on `user.bannedAt`; the reason, the
-// actor, and the notice facts live here, one row per action, never updated after its facts are
-// stamped and never deleted. A ban -> unban -> ban cycle therefore keeps every round, which is
-// the shape abuse work actually deals with.
+// The history of every ban and unban, one row per action. `user.bannedAt` holds the state. Rows are
+// not updated after the write and not deleted, so a ban → unban → ban cycle keeps every round.
 export const userBanEventTable = sqliteTable("user_ban_event", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
@@ -186,10 +184,9 @@ export const teamTable = sqliteTable("team", {
   settings: text({ length: 10000 }),
   // Stripe customer email; falls back to the acting user's email in ensureStripeCustomer.
   billingEmail: text({ length: 255 }),
-  // Our TeamPlanId ("free" | "pro" | ...). Renamed from the old unused `planId` column so the
-  // migration treats it as a NEW column: `ALTER TABLE ADD COLUMN ... DEFAULT 'free'` is a valid
-  // SQLite primitive (unlike changing an existing column's default, which would force a full
-  // table rebuild). getPlan()/entitlements still coalesce null -> "free" defensively.
+    // Our TeamPlanId. A new column (not a rename of `planId`), because ADD COLUMN with a DEFAULT is
+    // valid in SQLite and a default change on an existing column forces a table rebuild.
+    // getPlan() and entitlements still treat null as "free".
   subscriptionPlanId: text({ length: 100 }).$type<TeamPlanId>().default("free"),
   // Subscription current period end (item-level current_period_end from Stripe).
   planExpiresAt: integer({ mode: "timestamp" }),
@@ -234,13 +231,9 @@ export const teamMembershipTable = sqliteTable("team_membership", {
   isActive: integer().default(1).notNull(),
 }, (table) => ([
   index('team_membership_user_id_idx').on(table.userId),
-  // Independent unique index (not a schema-level .unique()) enforces one membership per
-  // (team, user) so concurrent invite-accept / direct-add races cannot duplicate seats.
-  // If CREATE UNIQUE INDEX fails on a legacy DB, dedupe first (keep active-then-oldest rows;
-  // for dup team_role names repoint memberships/invitations to the survivor before deleting;
-  // lower(trim()) invitation emails BEFORE deduping pending invites), then re-apply.
-  // Renamed from team_membership_unique_idx: the pinned drizzle-kit does not detect an
-  // in-place index()->uniqueIndex() flip, so the rename forces the drop+recreate.
+    // One membership per (team, user), so concurrent joins cannot duplicate seats. On a legacy DB,
+    // dedupe before this index applies (see "Preflight" in README.md). The new name forces a drop and
+    // create, because the pinned drizzle-kit does not detect an index() to uniqueIndex() change.
   uniqueIndex('team_membership_team_user_unique').on(table.teamId, table.userId),
 ]));
 
@@ -277,12 +270,9 @@ export const teamInvitationTable = sqliteTable("team_invitation", {
 }, (table) => ([
   index('team_invitation_team_pending_idx').on(table.teamId, table.acceptedAt, table.expiresAt),
   index('team_invitation_email_pending_idx').on(table.email, table.acceptedAt, table.expiresAt),
-  // One PENDING invitation row per (team, email) so concurrent invites cannot create duplicate
-  // pending invitations. Scoped `WHERE acceptedAt IS NULL` so accepted history never blocks a new
-  // invite: a member removed after accepting can still be re-invited (a fresh pending row coexists
-  // with the old accepted rows). Renamed from team_invitation_team_email_unique so the pinned
-  // drizzle-kit emits a clean drop+create of an independent index (D1-safe) rather than an in-place
-  // change. Email is normalized at the application layer before insert.
+    // One pending invitation per (team, email). `WHERE acceptedAt IS NULL` lets a removed member be
+    // invited again. The app normalizes the email. The index has a new name so the pinned
+    // drizzle-kit emits a clean drop and create.
   uniqueIndex('team_invitation_team_email_pending_unique')
     .on(table.teamId, table.email)
     .where(sql`${table.acceptedAt} IS NULL`),

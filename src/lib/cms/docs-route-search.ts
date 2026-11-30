@@ -10,11 +10,8 @@ import { lazyValue, lazyValueByKey } from "@/utils/lazy-value";
 import { hasPrefixMatch, tokenizeIndexQuery, tokenizeIndexText } from "./search-tokens";
 
 // ---------------------------------------------------------------------------
-// The half of docs search that is not CMS content: the docs pages that are app routes, and the API
-// operations rendered inside the reference page. Neither can ever reach the FTS5 index, which joins
-// `cms_entry`, so they are matched in memory here and merged by `searchDocs`.
-//
-// Cheap enough to run per request: the index is a few dozen documents, built once per isolate.
+// Docs search for app-route pages and API operations, in memory, because the FTS5 index joins
+// `cms_entry`. `searchDocs` merges the results. The index is small and built once per isolate.
 // ---------------------------------------------------------------------------
 
 /** Mirrors the bm25 column weights of the CMS query, so both halves rank on the same scale. */
@@ -225,11 +222,9 @@ async function buildRouteDocuments(locale: Locale): Promise<DocsRouteSearchDocum
   });
 }
 
-// Operations are sections of the reference page, addressed by the same anchor the page renders.
-// Their text is the untranslated OpenAPI document, which is what the page shows in every locale.
-//
-// The document is imported lazily: `cms-search` is reached from the site nav, so a static import
-// would put 60+ KiB of it in the graph of every marketing, auth, and legal page.
+// Operations are sections of the reference page, with the same anchors. Their text is the
+// untranslated OpenAPI document, as on the page. The document loads lazily, because the site nav
+// reaches `cms-search`, and a static import would add 60+ KiB to every page.
 async function buildOperationDocuments(): Promise<DocsRouteSearchDocument[]> {
   const { apiDocument } = await import("@/api/generated-document");
 

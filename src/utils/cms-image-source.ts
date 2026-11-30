@@ -5,7 +5,7 @@ interface CmsImageSourceParams {
   base: string | URL;
 }
 
-// Leaf module on purpose: the Worker entrypoint prefilter and the optimizer's own guard must
+// A leaf module, because the Worker entrypoint prefilter and the optimizer's own guard must
 // answer this question the same way, and the entrypoint cannot pull in the optimizer's graph.
 export function isCmsImageSource({ source, base }: CmsImageSourceParams): boolean {
   if (!source) {

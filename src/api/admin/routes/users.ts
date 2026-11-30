@@ -37,8 +37,7 @@ import {
   adminUserSchema,
 } from "@/schemas/api/admin.schema";
 
-// Dates cross the wire as ISO strings, so the service's `Date` fields are mapped once here rather
-// than in each handler.
+// Map the service's `Date` fields to ISO strings once, here, for every handler.
 function toUserResponse(user: AdminUserSummary): v.InferOutput<typeof adminUserSchema> {
   return {
     id: user.id,
@@ -113,9 +112,9 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "List every user on the deployment",
       description:
-        "Lists user accounts across the whole deployment, newest first, with their role and " +
-        "whether their email is verified. Optionally filters by an email substring. This is " +
-        "internal staff tooling: it is not limited to the caller's own teams.",
+        "Lists all user accounts on the deployment, newest first, with their role and email " +
+        "verification status. You can filter by part of an email address. The list is not " +
+        "limited to the caller's teams.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "A page of users.", schema: adminUserListSchema }),
@@ -133,8 +132,8 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "Get one user",
       description:
-        "Returns one user account by id. Deliberately the same projection the listing returns: " +
-        "credentials, passkeys, and sessions are not exposed over this API.",
+        "Returns one user account by id, with the same fields as adminListUsers. The API does " +
+        "not return credentials, passkeys, or sessions.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "The user.", schema: adminUserSchema }),
@@ -154,16 +153,14 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "Change a user's role",
       description:
-        "Promotes a user to `admin` or demotes them to `user`. Demoting revokes every internal API " +
-        "key that user holds, because each admin request re-reads the role and those keys are not " +
-        "visible outside the admin panel they would no longer be able to open. Every session and " +
-        "cached bearer credential is refreshed immediately. A caller can demote themselves; the " +
-        "next request with this credential will be refused, and this credential is revoked too if " +
-        "it is an internal key.",
+        "Promotes a user to `admin` or demotes them to `user`, and returns the user. Demoting " +
+        "revokes all of the user's internal API keys and every OAuth grant with an `admin:*` " +
+        "scope. Sessions and cached bearer credentials update at once. If you demote yourself, " +
+        "your next request with this credential fails, and the credential is revoked.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({ description: "The updated user.", schema: adminUserSchema }),
-        ...preconditionFailedResponse("The account is banned; unban it before promoting it."),
+        ...preconditionFailedResponse("The account is banned. Unban it before you promote it."),
       },
     }),
     apiValidator("param", adminUserIdParamSchema),
@@ -182,19 +179,20 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "Ban a user",
       description:
-        "Suspends one account. The account row stays; the person loses every way to authenticate. " +
-        "It revokes all three credential kinds — cookie sessions, API keys, and OAuth grants — " +
-        "revokes the pending invitations they sent, and cancels the Stripe subscription of every " +
-        "team they own, immediately and with no refund. It deletes nothing, removes no team " +
-        "member, and transfers no ownership. Banning an account whose role is `admin` is refused: " +
-        "change the role to `user` first. Re-banning an already banned account writes no second " +
-        "event and sends no second notice, but repeats every revocation, so it repairs a cleanup " +
-        "step that failed the first time. " +
-        "`internalReason` is required and is staff-only: it is never sent to the account holder " +
-        "by any path. `externalReason` is optional and is the ONLY text the account holder ever " +
-        "sees — put triage notes in `internalReason`, or they are published to the person you are " +
-        "banning. `sendEmail` defaults to true, so a suspension notice is emailed unless you pass " +
-        "false; the notice says the account was suspended even when `externalReason` is absent.",
+        "Suspends one account. The user can no longer sign in. Effects:\n" +
+        "- Revokes all sessions, API keys, and OAuth grants.\n" +
+        "- Revokes the pending invitations the user sent.\n" +
+        "- Cancels the Stripe subscription of each team the user owns, now and with no refund.\n" +
+        "- Deletes no data, removes no team member, and transfers no ownership.\n\n" +
+        "You cannot ban an `admin`. Change the role to `user` first. Banning a banned account " +
+        "runs the revocations again, which fixes a failed cleanup step. It does not add an event " +
+        "or send a second notice.\n\n" +
+        "Fields:\n" +
+        "- `internalReason` (required): for staff only. The user never sees it.\n" +
+        "- `externalReason` (optional): the only text the user sees. Do not put internal notes " +
+        "here.\n" +
+        "- `sendEmail` (default true): emails a suspension notice, also when `externalReason` " +
+        "is empty.",
       scope: "admin:write",
       responses: {
         200: jsonResponse({
@@ -217,21 +215,20 @@ export const adminUserRoutes = new Hono<ApiEnv>()
     },
   )
   .post(
-    // POST rather than `DELETE /users/:userId/ban`: the tidier verb now needs a body, and a body
-    // on DELETE is widely stripped by proxies and poorly supported by clients. Consistency with
-    // the ban body wins over verb purity.
+    // POST, not `DELETE /users/:userId/ban`: this needs a body, and proxies and clients often
+    // drop a DELETE body.
     "/users/:userId/unban",
     ...adminOperation({
       operationId: "adminUnbanUser",
       tags: [ADMIN_API_TAGS.users],
       summary: "Lift a user's ban",
       description:
-        "Restores sign-in for a suspended account, and restores nothing else. The API keys and " +
-        "OAuth grants the ban revoked stay revoked and must be created again; the invitations it " +
-        "revoked must be re-sent; any cancelled subscription is gone and the team must subscribe " +
-        "again, with no credit for the unused part of the period the ban cut short. Unbanning an " +
-        "account that is not banned is a no-op. `internalReason` is required and staff-only; " +
-        "`externalReason` is optional and is the only text the account holder ever sees. " +
+        "Lets a suspended account sign in again. Nothing else comes back:\n" +
+        "- Revoked API keys and OAuth grants must be created again.\n" +
+        "- Revoked invitations must be sent again.\n" +
+        "- Cancelled subscriptions must be started again. Unused time is not credited.\n\n" +
+        "Unbanning an account that is not banned changes nothing. `internalReason` is required " +
+        "and for staff only. `externalReason` is optional, and is the only text the user sees. " +
         "`sendEmail` defaults to true.",
       scope: "admin:write",
       responses: {
@@ -260,12 +257,10 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "List a user's ban history",
       description:
-        "Returns this account's ban and unban events, newest first and bounded. The log is " +
-        "append-only: nothing is ever cleared, so a ban that was later lifted still shows its " +
-        "reason and its author, and a repeat offender shows every round. Answers \"has this " +
-        "account been banned before, and what for\" without a human opening the admin panel. " +
-        "`internalReason` on each event is staff-only and was never sent to the account holder; " +
-        "`externalReason` is what they were sent, when `noticeQueuedAt` is set.",
+        "Returns the account's ban and unban events, newest first, up to a fixed limit. Events " +
+        "are never deleted, so lifted bans still show their reason and author. On each event, " +
+        "`internalReason` is for staff only. `externalReason` is the text of the notice email. " +
+        "`noticeQueuedAt` is when that email was queued, not when it was delivered.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({

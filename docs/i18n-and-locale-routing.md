@@ -1,7 +1,7 @@
 # i18n and locale routing
 
-The rules are in `AGENTS.md`. This page gives the reasons behind them. The module map and the
-steps to add a locale are in the "Internationalization (i18n)" section of `README.md`.
+The rules are in `AGENTS.md`. This page gives the reasons behind them. The steps to add a locale
+are in the "Internationalization (i18n)" section of `README.md`.
 
 The repo owns its i18n layer. `use-intl` supplies only the ICU translator and the React hooks.
 Everything else — the locale routing, the middleware, and the server API — lives in `src/i18n/`.
@@ -30,7 +30,7 @@ request scope.
 ## The locale route
 
 `src/proxy.ts` is a thin adapter over `decideLocaleRoute` in `src/i18n/middleware.ts`. That
-function is pure and holds the whole locale route. The proxy runs on every path that
+function is pure and holds all of the locale routing. The proxy runs on every path that
 `shouldLocalizePathname` accepts. Its `config.matcher` drops only framework internals.
 
 The order of signals is: the URL prefix, then the locale cookie, then `Accept-Language`, then the
@@ -43,12 +43,12 @@ redirect there would cost every crawler one hop. `isDefaultLocaleCardPathname` i
 `src/i18n/locale-prefix.ts` holds the rule. `decideLocaleRoute` serves the card in place, and
 `collapseDisabledLocalePrefix` lets it pass.
 
-`resolveRequestLocale` in `src/i18n/resolve-locale.ts` is the one answer to "what locale is this
-request". The edge HTML cache calls the same function as the proxy, so the two cannot drift. See
+`resolveRequestLocale` in `src/i18n/resolve-locale.ts` decides the locale of a request. The edge
+HTML cache calls the same function as the proxy, so both make the same decision. See
 "The gate" in [edge-caching.md](edge-caching.md).
 
 A rule that the edge can decide from the URL alone lives in `worker-entrypoint.ts`, not in the
-proxy. The one such rule today: with i18n disabled, `collapseDisabledLocalePrefix` redirects a
+proxy. Today there is one such rule: with i18n disabled, `collapseDisabledLocalePrefix` redirects a
 locale-prefixed URL to its bare path.
 
 ## The locale cookie
@@ -86,8 +86,8 @@ Four modules are the only i18n imports outside `src/i18n/`:
 Outside `src/i18n/`, only a catalog *type* may come from `use-intl/core` directly. A translator or
 a hook must come from one of the four modules above.
 
-`localizedPathname` in `src/i18n/localized-pathname.ts` is the one answer to "which URL serves
-this path in this locale". The middleware, the navigation surface, the edge cache, and the sitemap
+`localizedPathname` in `src/i18n/localized-pathname.ts` decides which URL serves a path in a
+locale. The middleware, the navigation surface, the edge cache, and the sitemap
 all call it.
 
 ## Navigation

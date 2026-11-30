@@ -1,10 +1,7 @@
 /**
- * Shared shape of every generated OpenGraph card.
- *
- * Deliberately import-free: vinext registers dynamic metadata routes as *static* imports in the
- * RSC route table (`getImportVar`, not `getLazyLoaderVar`), so every `opengraph-image.tsx` module
- * is evaluated on each cold isolate. These files may only reach this leaf and `import type`;
- * the renderer itself is behind `await import()`. See docs/worker-hot-path-and-bundle-size.md.
+ * Shared shape of every generated OpenGraph card. Keep this file import-free: Vinext imports every
+ * `opengraph-image.tsx` statically, so each cold isolate evaluates them. The renderer stays behind
+ * `await import()`. See docs/worker-hot-path-and-bundle-size.md.
  */
 
 // 1200x630 is the ratio Facebook/X/LinkedIn/Slack all crop to without letterboxing.

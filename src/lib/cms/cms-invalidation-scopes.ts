@@ -5,7 +5,7 @@ import { BLOG_COLLECTION_SLUG } from "@/lib/blog-routing";
 import { DOCS_SLUG } from "@/lib/cms/docs-config";
 import { CMS_NAVIGATION_NODE_TYPES } from "@/types/cms-navigation";
 
-// Pure on purpose: the queue payload schema and the header read import it, and the selectors here
+// Pure, because the queue payload schema and the header read import it, and the selectors here
 // are tested without mocks.
 
 /** The fixed page groups a CMS invalidation can name beside its entries and navigation keys. */

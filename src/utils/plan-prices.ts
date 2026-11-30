@@ -3,11 +3,9 @@ import "server-only";
 import { PAID_PLAN_IDS, type BillingInterval, type TeamPlanId } from "@/constants/plans";
 import { TEAM_ADDON_IDS, type TeamAddonId } from "@/constants/addons";
 
-// Maps our plan ids to the env vars holding their Stripe price IDs, per billing
-// interval. Only paid plans have prices; the free plan never creates a Stripe
-// subscription. The *_YEAR vars are only required when yearly billing is enabled
-// (yearlyDiscountPercent in plans.json). Keep price IDs server-only — they must
-// never ship in the client bundle.
+// The env vars that hold each paid plan's Stripe price IDs, per interval. The *_YEAR vars are
+// necessary only when yearly billing is on (yearlyDiscountPercent in plans.json). Keep price IDs
+// server-only.
 const PRICE_ENV_BY_PLAN: Partial<Record<TeamPlanId, Record<BillingInterval, string>>> = {
   pro: { month: "STRIPE_PRICE_PRO", year: "STRIPE_PRICE_PRO_YEAR" },
   enterprise: { month: "STRIPE_PRICE_ENTERPRISE", year: "STRIPE_PRICE_ENTERPRISE_YEAR" },

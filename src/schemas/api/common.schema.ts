@@ -49,12 +49,9 @@ function toQueryNumber(value: unknown): number {
 }
 
 /**
- * The one integer query field. Every numeric query parameter must use it: a plain `v.number()`
- * rejects the string the query map actually carries, so an explicitly passed value answers 400.
- *
- * The `v.unknown()` base is what keeps the generated contract honest — a `v.union([string, number])`
- * base would publish `anyOf: [string, number]` as the parameter type in the OpenAPI document and in
- * the MCP tool input schema, while this emits the plain `integer` a caller should send.
+ * Use this for every integer query parameter. A plain `v.number()` rejects the string that the
+ * query carries. The `v.unknown()` base makes the OpenAPI document and the MCP schema show a plain
+ * `integer`, not `anyOf: [string, number]`.
  */
 export function integerQueryField({
   min,

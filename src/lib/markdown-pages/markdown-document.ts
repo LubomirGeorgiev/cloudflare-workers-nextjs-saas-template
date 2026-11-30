@@ -3,7 +3,7 @@ import { LLMS_DESCRIBED_BY_RELATION } from "@/constants";
 /**
  * The one frame every Markdown surface writes: the title heading, an optional description, the
  * `Source:` line, optional metadata lines, the `Index:` pointer, then the body. Both producers call
- * this, so the scraped page and the CMS entry cannot drift apart.
+ * this, so the scraped page and the CMS entry use the same format.
  */
 interface BuildMarkdownDocumentParams {
   /** Already rendered Markdown. An empty body drops the blank line and the body block with it. */

@@ -1,13 +1,7 @@
 /**
- * `Cache-Control` values that route handlers set by hand.
- *
- * These sit on route hot paths, so this module imports nothing but other import-free constants:
- * anything with a runtime dependency joins every cold isolate's startup graph. Also,
- * `tests/e2e/cache-headers.test.ts` asserts the emitted headers against these same constants, so a
- * route cannot drift from its test.
- *
- * How the edge reads these headers — Workers Caching, `Vary` variants, and purge identity — is in
- * `docs/edge-caching.md`. Read it before you change a directive here.
+ * `Cache-Control` values that route handlers set. Import only import-free constants here: this
+ * module is on route hot paths. `tests/e2e/cache-headers.test.ts` checks routes against these
+ * values. Before you change a directive, read docs/edge-caching.md.
  */
 
 import { CACHE_TAGS } from "@/constants/cache-tags";

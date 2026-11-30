@@ -1,13 +1,8 @@
 import { APP_KV_PREFIXES } from "@/constants/kv-prefixes";
 
 /**
- * Data retention for rows that outlive their own usefulness.
- *
- * A dead credential is deleted on the next sweep, with no grace period. It is not kept as history,
- * because it was never readable as history: every listing — owner, admin user page, admin team page
- * — filters revoked and expired rows out, and `lastUsedAt` is a throttled usage hint that
- * `kv-api-key.ts` explicitly disclaims as an audit trail. Keeping the row preserved nothing anyone
- * could look at.
+ * Data retention for rows that are no longer useful. The sweep deletes a dead credential with no
+ * grace period. No listing shows revoked or expired rows, and `lastUsedAt` is not an audit trail.
  */
 
 /** How often the retention sweep is allowed to run. Its work is never urgent. */
@@ -39,11 +34,8 @@ export const CMS_VERSION_PRUNE_BATCH_SIZE = 5;
 export const R2_ORPHAN_SWEEP_ENABLED = true;
 
 /**
- * How old an R2 object must be before the orphan sweep will consider it.
- *
- * `upload-image.action.ts` writes the object first and its `cms_media` row second, so an upload in
- * flight is briefly indistinguishable from an orphan. This window has to outlast any request that
- * could still be between those two writes.
+ * The minimum age of an R2 object for the orphan sweep. The upload writes the object before its
+ * `cms_media` row, so this window must outlast any request between the two writes.
  */
 export const R2_ORPHAN_MIN_AGE_HOURS = 24;
 
@@ -52,12 +44,8 @@ export const R2_ORPHAN_LIST_PAGE_SIZE = 1000;
 export const R2_ORPHAN_MAX_PAGES_PER_RUN = 5;
 
 /**
- * Keys per `bucketKey IN (...)` lookup. Each listed page is tested against `cms_media` a chunk at a
- * time, so the sweep never depends on the table fitting in memory and has no row ceiling.
- *
- * Same bound-parameter ceiling `DELETE_ID_CHUNK_SIZE` in `delete-api-keys.ts` chunks against: D1
- * caps bound parameters at 100 per query and one key costs one. 50 keeps the same headroom as that
- * file, in case a caller ever adds a predicate.
+ * Keys per `bucketKey IN (...)` lookup, so the sweep needs no full table in memory. D1 allows 100
+ * bound parameters per query. 50 leaves room for another predicate, as in `delete-api-keys.ts`.
  */
 export const R2_ORPHAN_LOOKUP_CHUNK_SIZE = 50;
 

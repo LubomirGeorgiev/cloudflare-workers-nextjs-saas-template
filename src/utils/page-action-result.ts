@@ -17,12 +17,9 @@ type PageActionOutcome<T> =
   | { ok: false; code: string; message: string };
 
 /**
- * Unwraps a server action awaited during a page render.
- *
- * Only a genuinely unauthenticated caller is sent to sign-in — reporting anything else as "signed
- * out" bounces a user with a perfectly good session to `/sign-in`. Every other failure is handed
- * back for the page to render: throwing would reach the error boundary with its message stripped
- * in production, and the message (a rate limit's retry window, say) is the whole point.
+ * Unwraps a server action awaited during a page render. Send only an unauthenticated caller to
+ * sign-in. Return every other failure to the page, because a throw strips the message in
+ * production, and the page must show it (for example, a rate-limit retry time).
  */
 export async function resolvePageAction<T>(
   result: PageActionResult<T>,

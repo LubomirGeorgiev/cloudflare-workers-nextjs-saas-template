@@ -144,10 +144,8 @@ export async function consumeHashedRecord<P extends HashedRecordPayload>({
     return { status: "missing" };
   }
 
-  // Cloudflare KV is eventually consistent, so this get-then-delete makes
-  // single-use a soft guarantee (~60s cross-colo replay window). Delete before
-  // validating so a bad payload still burns the record (fail-closed). Hard
-  // atomicity would require D1 or a Durable Object.
+    // KV is eventually consistent, so single use is a soft guarantee (about 60 s replay window across
+    // data centers). Delete before validation, so a bad payload still uses up the record.
   await kv.delete(storageKey);
 
   return evaluateHashedRecord<P>({ raw, validate });
