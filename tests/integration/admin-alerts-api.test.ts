@@ -9,9 +9,13 @@ import { createExecutionContext } from "cloudflare:test";
 import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 
+// The admin MCP endpoint is reached through the Worker entrypoint, which imports the page handler.
+vi.mock("vinext/server/fetch-handler", () => ({ default: { fetch: vi.fn() } }));
+
 import { ROLES_ENUM, type UserRole } from "@/app/enums";
 import { adminApiApp } from "@/api/admin";
 import { adminApiDocument } from "@/api/admin/generated-document";
+import { ADMIN_MCP_PATH } from "@/constants";
 import { getDB } from "@/db";
 import { adminAlertTable, apiKeyTable, userTable } from "@/db/schema";
 import { DEFAULT_LOCALE } from "@/i18n/config";
@@ -31,12 +35,16 @@ import { deriveMcpTools } from "@/mcp/derive-tools";
 import { generateApiKey } from "@/utils/api-key-format";
 import { absoluteLocalizedUrl } from "@/utils/i18n-urls";
 
+const { default: worker } = await import("../../worker-entrypoint");
+
 const db = getDB();
 const ORIGIN = "https://example.com";
 
 // The catalog names the alert operations declare. A fork that renames a scope renames this contract.
-const READ_SCOPE = "admin:read";
-const WRITE_SCOPE = "admin:write";
+const READ_SCOPE = "admin:alerts:read";
+const WRITE_SCOPE = "admin:alerts:write";
+// The broad internal scopes must not reach an alert operation.
+const BROAD_SCOPES = ["admin:read", "admin:write"];
 
 const KINDS = Object.keys(ADMIN_ALERT_KINDS) as AdminAlertKind[];
 const ERROR_KIND = kindWithSeverity(ADMIN_ALERT_SEVERITIES.ERROR);
@@ -60,6 +68,9 @@ const listPath = toolFor("adminListAlerts").path;
 const unreadCountPath = toolFor("adminCountUnreadAlerts").path;
 const markReadPathTemplate = toolFor("adminMarkAlertRead").path;
 const readAllPath = toolFor("adminMarkAllAlertsRead").path;
+
+const READ_TOOL_IDS = ["adminListAlerts", "adminCountUnreadAlerts"];
+const WRITE_TOOL_IDS = ["adminMarkAlertRead", "adminMarkAllAlertsRead"];
 
 // The store logs one line per alert by design; the tests do not need it on the console.
 vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -381,12 +392,18 @@ test.runIf(HAS_BOTH_SEVERITIES)("read-all needs a target, then marks one severit
   expect(afterAll[0]?.readByUserId).toBe(userId);
 });
 
-test("each operation needs its scope, and a non-admin is refused", async () => {
+test("a read key lists and counts, but cannot mark an alert read", async () => {
   const reader = await seedKey({ scopes: [READ_SCOPE] });
-  const writer = await seedKey({ scopes: [WRITE_SCOPE] });
-  const notAdmin = await seedKey({ scopes: [READ_SCOPE, WRITE_SCOPE], role: ROLES_ENUM.USER });
   const [kind] = KINDS;
   const alertId = await seedAlert(kind);
+
+  const [list, unreadCount] = await Promise.all([
+    send({ method: "GET", path: listPath, secret: reader.secret }),
+    send({ method: "GET", path: unreadCountPath, secret: reader.secret }),
+  ]);
+
+  expect(list.status).toBe(200);
+  expect(unreadCount.status).toBe(200);
 
   const refusals = await Promise.all([
     send({ method: "POST", path: markReadPath(alertId), secret: reader.secret, body: { count: 1 } }),
@@ -396,17 +413,84 @@ test("each operation needs its scope, and a non-admin is refused", async () => {
       secret: reader.secret,
       body: { severity: ADMIN_ALERT_BULK_READ_TARGETS.ALL },
     }),
-    send({ method: "GET", path: listPath, secret: writer.secret }),
-    send({ method: "GET", path: unreadCountPath, secret: writer.secret }),
-    send({ method: "GET", path: listPath, secret: notAdmin.secret }),
-    send({ method: "POST", path: markReadPath(alertId), secret: notAdmin.secret, body: { count: 1 } }),
   ]);
 
-  for (const refusal of refusals) {
-    expect(refusal.status).toBe(403);
-    expect(refusal.body.code).toBe("FORBIDDEN");
-  }
-
-  const [row] = await readStates([alertId]);
-  expect(row?.readAt).toBeNull();
+  expectForbidden(refusals);
+  expect((await readStates([alertId]))[0]?.readAt).toBeNull();
 });
+
+test("a write key, the broad admin scopes, and a non-admin cannot reach the alerts", async () => {
+  const writer = await seedKey({ scopes: [WRITE_SCOPE] });
+  const broad = await seedKey({ scopes: BROAD_SCOPES });
+  const notAdmin = await seedKey({ scopes: [READ_SCOPE, WRITE_SCOPE], role: ROLES_ENUM.USER });
+  const [kind] = KINDS;
+  const alertId = await seedAlert(kind);
+
+  const refusals = await Promise.all([
+    send({ method: "GET", path: listPath, secret: writer.secret }),
+    send({ method: "GET", path: unreadCountPath, secret: writer.secret }),
+    ...[broad, notAdmin].flatMap(({ secret }) => [
+      send({ method: "GET", path: listPath, secret }),
+      send({ method: "GET", path: unreadCountPath, secret }),
+      send({ method: "POST", path: markReadPath(alertId), secret, body: { count: 1 } }),
+      send({ method: "POST", path: readAllPath, secret, body: { severity: ADMIN_ALERT_BULK_READ_TARGETS.ALL } }),
+    ]),
+  ]);
+
+  expectForbidden(refusals);
+  expect((await readStates([alertId]))[0]?.readAt).toBeNull();
+});
+
+// The real `tools/list` on the admin MCP endpoint, so the test covers `isReachable` as shipped.
+test("the admin MCP server shows each alert tool only to a credential with its alert scope", async () => {
+  const [reader, writer, broad] = await Promise.all([
+    seedKey({ scopes: [READ_SCOPE] }),
+    seedKey({ scopes: [WRITE_SCOPE] }),
+    seedKey({ scopes: BROAD_SCOPES }),
+  ]);
+  const alertToolNames = (operationIds: string[]) => operationIds.map((id) => toolFor(id).name);
+  const allAlertTools = alertToolNames([...READ_TOOL_IDS, ...WRITE_TOOL_IDS]);
+
+  const [readerTools, writerTools, broadTools] = await Promise.all(
+    [reader, writer, broad].map(async ({ secret }) => {
+      const names = await listAdminToolNames(secret);
+
+      return names.filter((name) => allAlertTools.includes(name)).sort();
+    }),
+  );
+
+  expect(readerTools).toEqual(alertToolNames(READ_TOOL_IDS).sort());
+  expect(writerTools).toEqual(alertToolNames(WRITE_TOOL_IDS).sort());
+  expect(broadTools).toEqual([]);
+});
+
+async function listAdminToolNames(secret: string): Promise<string[]> {
+  const response = await worker.fetch(
+    new Request(`${ORIGIN}${ADMIN_MCP_PATH}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${secret}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    }),
+    env,
+    createExecutionContext(),
+  );
+
+  expect(response.status).toBe(200);
+
+  // The stateless transport answers over SSE; one exchange carries exactly one message frame.
+  const line = (await response.text()).split("\n").find((candidate) => candidate.startsWith("data: "));
+  const message = JSON.parse(line?.slice("data: ".length) ?? "{}") as { result?: { tools?: { name: string }[] } };
+
+  return (message.result?.tools ?? []).map((tool) => tool.name);
+}
+
+function expectForbidden(responses: { status: number; body: ResponseBody }[]): void {
+  for (const response of responses) {
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("FORBIDDEN");
+  }
+}

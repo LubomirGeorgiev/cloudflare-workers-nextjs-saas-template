@@ -14,6 +14,15 @@ export const ADMIN_SCOPES = {
     description:
       "Perform internal administrative operations across every account on this deployment.",
   },
+  // The alert scopes are separate on purpose: `admin:read` and `admin:write` do not include them.
+  "admin:alerts:read": {
+    description:
+      "Read the staff alerts on this deployment: the list of errors and warnings, and the unread count.",
+  },
+  "admin:alerts:write": {
+    description:
+      "Mark the staff alerts on this deployment as read. This changes only the read state of an alert.",
+  },
 } as const satisfies Record<string, { description: string }>;
 
 export type AdminScope = keyof typeof ADMIN_SCOPES;

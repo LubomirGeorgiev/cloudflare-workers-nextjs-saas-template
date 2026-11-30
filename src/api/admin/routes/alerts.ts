@@ -81,7 +81,7 @@ export const adminAlertRoutes = new Hono<ApiEnv>()
         "`nextCursor` is null on the last page. `adminUrl` is the admin panel page of the " +
         "subject, for a person to open. `details` holds only numbers and short codes. Known " +
         `kinds: ${KNOWN_KINDS}. This operation changes nothing.`,
-      scope: "admin:read",
+      scope: "admin:alerts:read",
       responses: {
         200: jsonResponse({ description: "A page of alerts.", schema: adminAlertListSchema }),
       },
@@ -106,7 +106,7 @@ export const adminAlertRoutes = new Hono<ApiEnv>()
         "Returns `total`, the number of unread alerts, and `errors`, the number of unread alerts " +
         "with the `error` severity. Use it to check if new alerts need action before you call " +
         "adminListAlerts. Takes no arguments and changes nothing.",
-      scope: "admin:read",
+      scope: "admin:alerts:read",
       responses: {
         200: jsonResponse({
           description: "The unread alert counts.",
@@ -138,7 +138,7 @@ export const adminAlertRoutes = new Hono<ApiEnv>()
         "occurrence, then retry with the new `count`. An alert that is already read stays " +
         "unchanged and keeps its first reader: `alreadyRead` is true, so you can retry safely. " +
         "Returns `NOT_FOUND` for an unknown `alertId`.",
-      scope: "admin:write",
+      scope: "admin:alerts:write",
       responses: {
         200: jsonResponse({
           description: "The alert is read.",
@@ -185,7 +185,7 @@ export const adminAlertRoutes = new Hono<ApiEnv>()
         "empty body or an unknown key returns `INPUT_PARSE_ERROR` and changes nothing. Returns " +
         "`markedCount`, the number of alerts that changed. Alerts that were already read do not " +
         "change.",
-      scope: "admin:write",
+      scope: "admin:alerts:write",
       responses: {
         200: jsonResponse({
           description: "How many alerts were marked read.",

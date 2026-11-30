@@ -101,10 +101,15 @@ calls the service in `src/lib/admin-alerts/admin-alerts.ts`.
 
 | Method | Path | operationId | Scope |
 | --- | --- | --- | --- |
-| GET | `/api/admin/v1/alerts` | `adminListAlerts` | `admin:read` |
-| GET | `/api/admin/v1/alerts/unread-count` | `adminCountUnreadAlerts` | `admin:read` |
-| POST | `/api/admin/v1/alerts/{alertId}/read` | `adminMarkAlertRead` | `admin:write` |
-| POST | `/api/admin/v1/alerts/read-all` | `adminMarkAllAlertsRead` | `admin:write` |
+| GET | `/api/admin/v1/alerts` | `adminListAlerts` | `admin:alerts:read` |
+| GET | `/api/admin/v1/alerts/unread-count` | `adminCountUnreadAlerts` | `admin:alerts:read` |
+| POST | `/api/admin/v1/alerts/{alertId}/read` | `adminMarkAlertRead` | `admin:alerts:write` |
+| POST | `/api/admin/v1/alerts/read-all` | `adminMarkAllAlertsRead` | `admin:alerts:write` |
+
+The alert scopes are separate from `admin:read` and `admin:write`. A key or an OAuth grant with
+only the broad scopes cannot call an alert operation. The caller must also be an admin now. Give
+the alert scopes to a key on the `/admin/api` page. An OAuth client can also ask for them, and an
+admin approves them on the consent screen.
 
 The list takes `severity`, `teamId`, `state` (default `all`), `cursor`, and `limit`. The admin
 page opens on `unread`, because those alerts need an action. Each item has `teamId`, `count`, and
@@ -121,7 +126,7 @@ To mark many alerts read, name the target: `{"severity": "all"}`, `{"severity": 
 unknown key returns `INPUT_PARSE_ERROR` and changes nothing.
 
 The admin MCP server at `/mcp/admin` has one tool for each operation. Each tool has the same name
-as its operationId.
+as its operationId. A session shows only the tools for the scopes that the credential holds.
 
 ## Kinds
 
