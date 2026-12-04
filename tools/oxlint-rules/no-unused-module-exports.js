@@ -203,7 +203,8 @@ function collectBindingNames(name, names = []) {
 
   if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
     for (const element of name.elements) {
-      if (ts.isBindingElement(element)) {
+      // tsrs gives the hole in `const [, b]` a BindingElement with no name.
+      if (ts.isBindingElement(element) && element.name) {
         collectBindingNames(element.name, names)
       }
     }
