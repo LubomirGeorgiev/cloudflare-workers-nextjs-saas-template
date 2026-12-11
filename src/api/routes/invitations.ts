@@ -6,23 +6,28 @@ import { toIsoString } from "@/utils/iso-timestamp";
 import { apiValidator, teamIdParam } from "@/api/middleware/problem-json";
 import { apiOperation } from "@/api/operation";
 import { API_TAGS } from "@/api/openapi-document";
-import { jsonResponse, preconditionFailedResponse } from "@/api/openapi";
+import { conflictResponse, jsonResponse, preconditionFailedResponse } from "@/api/openapi";
 import type { ApiEnv } from "@/api/types";
 import { PROBLEM_BY_CODE } from "@/lib/api/errors";
 import type { v } from "@/lib/validation";
-import { getTeamMemberManagementData } from "@/lib/teams/team-members";
+import { acceptTeamInvitationById } from "@/lib/teams/team-invitation-accept";
+import { getPendingInvitationsForCurrentUser, getTeamMemberManagementData } from "@/lib/teams/team-members";
 import { inviteUserToTeam } from "@/lib/teams/team-invite";
 import { revokeTeamInvitation } from "@/lib/teams/team-invitation-revoke";
 import { listTeamRoles } from "@/lib/teams/team-roles";
 import { successSchema } from "@/schemas/api/common.schema";
 import {
+  acceptedInvitationSchema,
   createInvitationSchema,
   invitationListSchema,
+  myInvitationListSchema,
   teamRoleListSchema,
   DEFAULT_INVITATION_ROLE_ID,
   type invitationSchema,
 } from "@/schemas/api/invitations.schema";
-import { revokeTeamInvitationSchema } from "@/schemas/team-membership.schema";
+import { invitationIdSchema, revokeTeamInvitationSchema } from "@/schemas/team-membership.schema";
+
+type MyInvitation = Awaited<ReturnType<typeof getPendingInvitationsForCurrentUser>>[number];
 
 type PendingInvitation = Awaited<
   ReturnType<typeof getTeamMemberManagementData>
@@ -37,6 +42,24 @@ function toInvitationDto(
     roleId: invitation.roleId,
     roleName: invitation.roleName,
     isSystemRole: invitation.isSystemRole,
+    createdAt: toIsoString(invitation.createdAt),
+    expiresAt: toIsoString(invitation.expiresAt),
+  };
+}
+
+function toMyInvitationDto(
+  invitation: MyInvitation,
+): v.InferOutput<typeof myInvitationListSchema>[number] {
+  return {
+    id: invitation.id,
+    team: { id: invitation.team.id, name: invitation.team.name, slug: invitation.team.slug },
+    roleId: invitation.roleId,
+    isSystemRole: invitation.isSystemRole,
+    invitedBy: {
+      firstName: invitation.invitedBy.firstName,
+      lastName: invitation.invitedBy.lastName,
+      email: invitation.invitedBy.email,
+    },
     createdAt: toIsoString(invitation.createdAt),
     expiresAt: toIsoString(invitation.expiresAt),
   };
@@ -146,5 +169,57 @@ export const invitationRoutes = new Hono<ApiEnv>()
       const { teamId, invitationId } = c.req.valid("param");
 
       return c.json(await revokeTeamInvitation({ teamId, invitationId }));
+    },
+  )
+  .get(
+    "/me/invitations",
+    ...apiOperation({
+      operationId: "listMyInvitations",
+      tags: [API_TAGS.invitations],
+      summary: "List the invitations sent to you",
+      description:
+        "Lists the pending team invitations sent to the account's verified email address. An " +
+        "accepted or expired invitation is not listed. Each one names the team, the role it " +
+        "gives, and who sent it. Accept one with acceptMyInvitation. Returns 403 when the " +
+        "account email is not verified. A team API key cannot call this account-level operation.",
+      scope: "teams:read",
+      audience: "account",
+      responses: {
+        200: jsonResponse({ description: "The pending invitations.", schema: myInvitationListSchema }),
+      },
+    }),
+    async (c) => c.json((await getPendingInvitationsForCurrentUser()).map(toMyInvitationDto)),
+  )
+  .post(
+    "/me/invitations/:invitationId/accept",
+    ...apiOperation({
+      operationId: "acceptMyInvitation",
+      tags: [API_TAGS.invitations],
+      summary: "Accept an invitation sent to you",
+      description:
+        "Joins the team of a pending invitation sent to the account's verified email address, " +
+        "with the role that the invitation gives. Get the id from listMyInvitations. Returns the " +
+        "team id and slug. Returns 404 for an unknown invitation or one sent to another address. " +
+        `Returns ${PROBLEM_BY_CODE.CONFLICT.status} \`CONFLICT\` when it is already accepted or ` +
+        `the account is already on the team, and ${PROBLEM_BY_CODE.PRECONDITION_FAILED.status} ` +
+        "`PRECONDITION_FAILED` when it has expired. Returns 403 when the account is at its " +
+        "joined-team limit or its email is not verified. A team API key cannot call this " +
+        "account-level operation.",
+      scope: "teams:write",
+      audience: "account",
+      responses: {
+        200: jsonResponse({ description: "The team that the account joined.", schema: acceptedInvitationSchema }),
+        // Both codes share one status, so one entry documents both.
+        ...conflictResponse(
+          "`CONFLICT`: the invitation is already accepted, or the account is already on the team. "
+          + "`PRECONDITION_FAILED`: the invitation has expired.",
+        ),
+      },
+    }),
+    apiValidator("param", invitationIdSchema),
+    async (c) => {
+      const { teamId, teamSlug } = await acceptTeamInvitationById(c.req.valid("param").invitationId);
+
+      return c.json({ teamId, teamSlug } satisfies v.InferOutput<typeof acceptedInvitationSchema>);
     },
   );

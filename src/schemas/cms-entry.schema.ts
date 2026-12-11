@@ -8,6 +8,7 @@ import {
   SLUG_MAX_LENGTH,
 } from "@/constants";
 import { coerceDate, maxString, trimmedString, v, validationKey } from "@/lib/validation";
+import { cmsContentDocSchema } from "@/schemas/cms-content.schema";
 import { cmsTranslationTargetFields } from "@/schemas/cms-translation.schema";
 import { idField, slugField } from "@/schemas/fields";
 
@@ -20,8 +21,7 @@ export const baseCmsEntrySchema = v.object({
     minMessage: validationKey("titleRequired"),
   }),
   slug: slugField(validationKey("slugRequired")),
-  // Rich editor document; its size is bounded by the collection's own field rules, not here.
-  content: v.any(),
+  content: cmsContentDocSchema,
   // Falls back to the central keyed `maxLength` default; the max is still encoded via
   // `maxString`, so the rendered message keeps the field-specific number.
   seoDescription: v.optional(maxString(CMS_SEO_DESCRIPTION_MAX_LENGTH)),
@@ -114,20 +114,25 @@ export const createCmsEntrySchema = withStatusPublishedAtValidation(
   })
 );
 
+// The editable fields of an entry. The admin form sends them with the entry id; the internal API
+// takes the id from the path.
+const updateCmsEntryFields = {
+  title: v.optional(baseCmsEntrySchema.entries.title),
+  slug: v.optional(baseCmsEntrySchema.entries.slug),
+  content: v.optional(baseCmsEntrySchema.entries.content),
+  seoDescription: v.optional(baseCmsEntrySchema.entries.seoDescription),
+  status: v.optional(cmsEntryStatusSchema),
+  publishedAt: v.optional(coerceDate()),
+  tagIds: v.optional(baseCmsEntrySchema.entries.tagIds),
+  featuredImageId: v.optional(baseCmsEntrySchema.entries.featuredImageId),
+  fields: v.optional(v.record(maxString(SLUG_MAX_LENGTH), v.any())),
+};
+
 export const updateCmsEntrySchema = withStatusPublishedAtValidation(
-  v.object({
-    title: v.optional(baseCmsEntrySchema.entries.title),
-    slug: v.optional(baseCmsEntrySchema.entries.slug),
-    content: v.optional(baseCmsEntrySchema.entries.content),
-    seoDescription: v.optional(baseCmsEntrySchema.entries.seoDescription),
-    status: v.optional(cmsEntryStatusSchema),
-    publishedAt: v.optional(coerceDate()),
-    tagIds: v.optional(baseCmsEntrySchema.entries.tagIds),
-    featuredImageId: v.optional(baseCmsEntrySchema.entries.featuredImageId),
-    fields: v.optional(v.record(maxString(SLUG_MAX_LENGTH), v.any())),
-    id: idField(),
-  })
+  v.object({ ...updateCmsEntryFields, id: idField() })
 );
+
+export const updateCmsEntryBodySchema = withStatusPublishedAtValidation(v.object(updateCmsEntryFields));
 export type CmsEntryFormInput = v.InferInput<typeof cmsEntryFormSchema>;
 export type CmsEntryFormData = v.InferOutput<typeof cmsEntryFormSchema>;
 

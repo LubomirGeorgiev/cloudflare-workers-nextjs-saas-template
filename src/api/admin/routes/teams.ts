@@ -13,17 +13,70 @@ import {
   setTeamLimitOverridesAsStaff,
   type TeamLimitOverridesView,
 } from "@/lib/admin/team-limit-overrides";
+import { removeUserFromTeam } from "@/lib/admin/user-credentials";
 import { requirePrincipal } from "@/lib/api/principal";
+import { applyTeamRename } from "@/lib/teams/teams";
+import { successSchema } from "@/schemas/api/common.schema";
 import type { v } from "@/lib/validation";
 import {
   adminCancelTeamSubscriptionResultSchema,
   adminCancelTeamSubscriptionSchema,
+  adminRenamedTeamSchema,
+  adminRenameTeamBodySchema,
   adminSetTeamLimitOverridesBodySchema,
   adminTeamIdParamSchema,
+  adminTeamMemberParamSchema,
   adminTeamLimitsSchema,
 } from "@/schemas/api/admin.schema";
 
 export const adminTeamRoutes = new Hono<ApiEnv>()
+  .patch(
+    "/teams/:teamId",
+    ...adminOperation({
+      operationId: "adminRenameTeam",
+      tags: [ADMIN_API_TAGS.teams],
+      summary: "Rename a team",
+      description:
+        "Changes a team's name, as staff, and returns the team. The slug does not change, so " +
+        "the team's URLs keep working. Members see the new name after their sessions refresh. " +
+        "The Stripe customer gets the new name in the background. Returns 404 for an unknown team.",
+      scope: "admin:write",
+      responses: {
+        200: jsonResponse({ description: "The renamed team.", schema: adminRenamedTeamSchema }),
+      },
+    }),
+    apiValidator("param", adminTeamIdParamSchema),
+    apiValidator("json", adminRenameTeamBodySchema),
+    async (c) => {
+      // No acting member: staff rename a team that they are not in.
+      const renamed = await applyTeamRename({
+        teamId: c.req.valid("param").teamId,
+        name: c.req.valid("json").name,
+        actingUserId: null,
+      });
+
+      return c.json({ id: renamed.id, name: renamed.name, slug: renamed.slug });
+    },
+  )
+  .delete(
+    "/teams/:teamId/members/:userId",
+    ...adminOperation({
+      operationId: "adminRemoveTeamMember",
+      tags: [ADMIN_API_TAGS.teams],
+      summary: "Remove a user from a team",
+      description:
+        "Removes one user from a team, as staff. Pending invitations of the team to that user's " +
+        "email are deleted too, so the user cannot join again with an old link. The user's " +
+        "account and other teams do not change. An owner cannot be removed (403). Returns 404 " +
+        "when the user is not on the team. Find a user's teams with adminGetUserCredentials.",
+      scope: "admin:write",
+      responses: {
+        200: jsonResponse({ description: "The user was removed.", schema: successSchema }),
+      },
+    }),
+    apiValidator("param", adminTeamMemberParamSchema),
+    async (c) => c.json(await removeUserFromTeam(c.req.valid("param"))),
+  )
   .delete(
     "/teams/:teamId/subscription",
     ...adminOperation({

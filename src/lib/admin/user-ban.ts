@@ -20,6 +20,7 @@ import {
   type TeamBillingRisk,
 } from "@/lib/admin/team-billing-admin";
 import { deleteApiKeysByIds } from "@/lib/api-keys/delete-api-keys";
+import { loadConnectedApps } from "@/lib/oauth/load-connected-apps";
 import { enqueueBillingCancelSubscription } from "@/lib/scheduler/enqueue";
 import type { BanUserSchema, UnbanUserSchema } from "@/schemas/admin-users.schema";
 import { sendBanNoticeEmail, sendUnbanNoticeEmail } from "@/utils/email";
@@ -47,12 +48,6 @@ function logBanCleanupFailure(step: string) {
   return (error: unknown) => {
     console.error(`Ban cleanup failed: ${step}`, error);
   };
-}
-
-// Import inside the function only. The grant module imports `cloudflare:workers` through the OAuth
-// provider, and the build-time OpenAPI generator, which imports this file, cannot resolve it.
-async function loadConnectedApps() {
-  return import("@/lib/oauth/connected-apps");
 }
 
 interface BanTargetTeam {

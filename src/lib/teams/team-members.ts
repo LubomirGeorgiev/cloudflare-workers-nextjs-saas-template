@@ -231,7 +231,7 @@ export async function getPendingInvitationsForCurrentUser() {
     roleId: invitation.roleId,
     isSystemRole: Boolean(invitation.isSystemRole),
     createdAt: new Date(invitation.createdAt),
-    expiresAt: invitation.expiresAt ? new Date(invitation.expiresAt) : null,
+    expiresAt: new Date(invitation.expiresAt),
     invitedBy: {
       id: invitation.invitedByUser.id,
       firstName: invitation.invitedByUser.firstName,

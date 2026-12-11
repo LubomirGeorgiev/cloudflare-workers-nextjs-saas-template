@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 
 import { getDB } from "@/db";
 import { cmsEntryTable, type CmsEntry } from "@/db/schema";
+import { ActionError } from "@/lib/action-error";
 import { syncCmsEntrySearch } from "@/lib/cms/cms-search";
 
 /**
@@ -30,7 +31,7 @@ export async function assertCmsSlugAvailable({
     .limit(1);
 
   if (conflictingEntry) {
-    throw new Error(`Entry with slug "${slug}" already exists in collection "${collection}"`);
+    throw new ActionError("CONFLICT", `Entry with slug "${slug}" already exists in collection "${collection}"`);
   }
 }
 

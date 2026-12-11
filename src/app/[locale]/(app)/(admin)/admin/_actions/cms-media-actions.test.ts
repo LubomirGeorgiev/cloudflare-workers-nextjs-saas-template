@@ -80,14 +80,6 @@ const ZONE_PURGE_FAILED = { ...CMS_CACHE_PURGE_OK, zone: CMS_PURGE_STATUS.FAILED
 
 const DELETED_BUCKET_KEY = "cms-images/docs/deleted.png";
 
-function selectWhereResult(result: unknown[]) {
-  return {
-    from: vi.fn(() => ({
-      where: vi.fn().mockResolvedValue(result),
-    })),
-  };
-}
-
 function selectJoinWhereResult(result: unknown[]) {
   return {
     from: vi.fn(() => ({
@@ -113,19 +105,14 @@ function mockMediaUpdateDb() {
   };
   const mediaSetMock = vi.fn(() => ({
     where: vi.fn(() => ({
-      returning: vi.fn().mockResolvedValue([{ id: "media_hero" }]),
+      returning: vi.fn().mockResolvedValue([{ id: "media_hero", bucketKey: "cms-images/docs/hero.png" }]),
     })),
   }));
-  const updateWhereMock = vi.fn().mockResolvedValue(undefined);
+  const updateWhereMock = vi.fn(() => "entry-content-update");
+  const batchMock = vi.fn().mockResolvedValue([]);
   const db = {
     select: vi
       .fn()
-      .mockReturnValueOnce(selectWhereResult([
-        {
-          id: "media_hero",
-          bucketKey: "cms-images/docs/hero.png",
-        },
-      ]))
       .mockReturnValueOnce(selectJoinWhereResult([
         {
           id: "entry_docs_intro",
@@ -144,27 +131,25 @@ function mockMediaUpdateDb() {
           where: updateWhereMock,
         })),
       }),
+    batch: batchMock,
   };
   getDBMock.mockReturnValue(db);
   requireAdminMock.mockResolvedValue({ userId: "usr_admin" });
 
-  return { mediaSetMock, updateWhereMock };
+  return { batchMock, mediaSetMock, updateWhereMock };
 }
 
 function mockMediaDeleteDb() {
   const r2DeleteMock = vi.fn(async () => undefined);
-  const rowDeleteWhereMock = vi.fn(async () => undefined);
+  const rowDeleteMock = vi.fn(async () => [{ bucketKey: DELETED_BUCKET_KEY }]);
   getDBMock.mockReturnValue({
-    select: vi
-      .fn()
-      .mockReturnValueOnce(selectWhereResult([{ id: "media_deleted", bucketKey: DELETED_BUCKET_KEY }]))
-      .mockReturnValueOnce(selectWhereResult([{ count: 0 }])),
-    delete: vi.fn(() => ({ where: rowDeleteWhereMock })),
+    select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn() })) })),
+    delete: vi.fn(() => ({ where: vi.fn(() => ({ returning: rowDeleteMock })) })),
   });
   getCloudflareContextMock.mockResolvedValue({ env: { R2_BUCKET: { delete: r2DeleteMock } } });
   requireAdminMock.mockResolvedValue({ userId: "usr_admin" });
 
-  return { r2DeleteMock, rowDeleteWhereMock };
+  return { r2DeleteMock, rowDeleteMock };
 }
 
 describe("CMS media actions", () => {
@@ -173,14 +158,14 @@ describe("CMS media actions", () => {
   });
 
   test("updateCmsMediaAction resyncs CMS search when embedded image alt text changes", async () => {
-    const { updateWhereMock } = mockMediaUpdateDb();
+    const { batchMock } = mockMediaUpdateDb();
 
     await updateCmsMediaAction({
       mediaId: "media_hero",
       alt: "New searchable alt",
     });
 
-    expect(updateWhereMock).toHaveBeenCalled();
+    expect(batchMock).toHaveBeenCalledWith(["entry-content-update"]);
     expect(syncCmsEntrySearchMock).toHaveBeenCalledWith({
       entryId: "entry_docs_intro",
       collection: "docs",
@@ -222,7 +207,7 @@ describe("CMS media actions", () => {
 
   // Workers Caching kept a deleted image until the next deploy, because no purge named it.
   test("deleteCmsMediaAction purges the edge copy of the image after both deletes", async () => {
-    const { r2DeleteMock, rowDeleteWhereMock } = mockMediaDeleteDb();
+    const { r2DeleteMock, rowDeleteMock } = mockMediaDeleteDb();
 
     await deleteCmsMediaAction({ mediaId: "media_deleted" });
 
@@ -231,7 +216,7 @@ describe("CMS media actions", () => {
     });
     const purgeOrder = purgeWorkersCacheAfterWriteMock.mock.invocationCallOrder[0];
     expect(r2DeleteMock.mock.invocationCallOrder[0]).toBeLessThan(purgeOrder);
-    expect(rowDeleteWhereMock.mock.invocationCallOrder[0]).toBeLessThan(purgeOrder);
+    expect(rowDeleteMock.mock.invocationCallOrder[0]).toBeLessThan(purgeOrder);
   });
 
   // The image stays at the edge until its TTL ends, so the admin must not read plain success.
@@ -260,17 +245,17 @@ describe("CMS media actions", () => {
 
   // A row that names a deleted file is a broken image; a file with no row is an orphan the sweep removes.
   test("deleteCmsMediaAction deletes the row before the R2 object", async () => {
-    const { r2DeleteMock, rowDeleteWhereMock } = mockMediaDeleteDb();
+    const { r2DeleteMock, rowDeleteMock } = mockMediaDeleteDb();
 
     await deleteCmsMediaAction({ mediaId: "media_deleted" });
 
-    expect(rowDeleteWhereMock.mock.invocationCallOrder[0])
+    expect(rowDeleteMock.mock.invocationCallOrder[0])
       .toBeLessThan(r2DeleteMock.mock.invocationCallOrder[0]);
   });
 
   test("deleteCmsMediaAction keeps the R2 object when the row delete fails", async () => {
-    const { r2DeleteMock, rowDeleteWhereMock } = mockMediaDeleteDb();
-    rowDeleteWhereMock.mockRejectedValueOnce(new Error("D1 unavailable"));
+    const { r2DeleteMock, rowDeleteMock } = mockMediaDeleteDb();
+    rowDeleteMock.mockRejectedValueOnce(new Error("D1 unavailable"));
 
     await expect(deleteCmsMediaAction({ mediaId: "media_deleted" })).rejects.toThrow();
 

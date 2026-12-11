@@ -23,7 +23,9 @@ import {
   type UnbanUserResult,
   type UserBanEvent,
 } from "@/lib/admin/user-ban";
+import { getUserCredentials, revokeUserApiKey, revokeUserConnectedApp } from "@/lib/admin/user-credentials";
 import { requirePrincipal } from "@/lib/api/principal";
+import { successSchema } from "@/schemas/api/common.schema";
 import {
   adminBanEventListSchema,
   adminBanResultSchema,
@@ -31,7 +33,11 @@ import {
   adminListUsersQuerySchema,
   adminSetUserRoleSchema,
   adminUnbanResultSchema,
+  adminRevokedApiKeySchema,
   adminUnbanUserBodySchema,
+  adminUserApiKeyParamSchema,
+  adminUserConnectedAppParamSchema,
+  adminUserCredentialsSchema,
   adminUserIdParamSchema,
   adminUserListSchema,
   adminUserSchema,
@@ -94,6 +100,44 @@ function toBanEventListResponse(
   };
 }
 
+function toUserCredentialsResponse(
+  credentials: Awaited<ReturnType<typeof getUserCredentials>>,
+): v.InferOutput<typeof adminUserCredentialsSchema> {
+  return {
+    apiKeys: credentials.apiKeys.map((key) => ({
+      id: key.id,
+      name: key.name,
+      keyPrefix: key.keyPrefix,
+      last4: key.last4,
+      scopes: key.scopes,
+      teamId: key.teamId,
+      teamName: key.teamName,
+      createdAt: key.createdAt.toISOString(),
+      lastUsedAt: key.lastUsedAt ? key.lastUsedAt.toISOString() : null,
+      expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
+    })),
+    connectedApps: credentials.connectedApps.map((app) => ({
+      grantId: app.grantId,
+      clientId: app.clientId,
+      name: app.name,
+      isVerified: app.isVerified,
+      scopes: app.scopes,
+      // Milliseconds, as the provider stores them.
+      grantedAt: app.grantedAt === null ? null : new Date(app.grantedAt).toISOString(),
+    })),
+    teams: credentials.teams.map((team) => ({
+      teamId: team.teamId,
+      teamName: team.teamName,
+      teamSlug: team.teamSlug,
+      roleId: team.roleId,
+      roleName: team.roleName,
+      isSystemRole: team.isSystemRole,
+      isActive: team.isActive,
+      joinedAt: team.joinedAt ? team.joinedAt.toISOString() : null,
+    })),
+  };
+}
+
 function toUserListResponse(page: AdminUserPage): v.InferOutput<typeof adminUserListSchema> {
   return {
     users: page.users.map(toUserResponse),
@@ -132,8 +176,9 @@ export const adminUserRoutes = new Hono<ApiEnv>()
       tags: [ADMIN_API_TAGS.users],
       summary: "Get one user",
       description:
-        "Returns one user account by id, with the same fields as adminListUsers. The API does " +
-        "not return credentials, passkeys, or sessions.",
+        "Returns one user account by id, with the same fields as adminListUsers. It does not " +
+        "return credentials, passkeys, or sessions. For API keys, connected apps, and teams, " +
+        "call adminGetUserCredentials.",
       scope: "admin:read",
       responses: {
         200: jsonResponse({ description: "The user.", schema: adminUserSchema }),
@@ -275,4 +320,63 @@ export const adminUserRoutes = new Hono<ApiEnv>()
 
       return c.json(toBanEventListResponse(await listUserBanEvents({ userId })));
     },
+  )
+  .get(
+    "/users/:userId/credentials",
+    ...adminOperation({
+      operationId: "adminGetUserCredentials",
+      tags: [ADMIN_API_TAGS.users],
+      summary: "List a user's API keys, connected apps, and teams",
+      description:
+        "Returns what can be revoked on one account, as on the admin user page:\n" +
+        "- `apiKeys`: the usable personal and team API keys. No secret is returned. Revoke one " +
+        "with adminRevokeUserApiKey.\n" +
+        "- `connectedApps`: the OAuth apps that the user approved. Revoke one with " +
+        "adminRevokeUserConnectedApp.\n" +
+        "- `teams`: the user's team memberships. Remove one with adminRemoveTeamMember.\n" +
+        "Returns 404 for an unknown user.",
+      scope: "admin:read",
+      responses: {
+        200: jsonResponse({ description: "The user's credentials and teams.", schema: adminUserCredentialsSchema }),
+      },
+    }),
+    apiValidator("param", adminUserIdParamSchema),
+    async (c) => c.json(toUserCredentialsResponse(await getUserCredentials(c.req.valid("param")))),
+  )
+  .delete(
+    "/users/:userId/api-keys/:keyId",
+    ...adminOperation({
+      operationId: "adminRevokeUserApiKey",
+      tags: [ADMIN_API_TAGS.users],
+      summary: "Revoke a user's API key",
+      description:
+        "Deletes one API key of the user, personal or team-scoped. The key stops working at " +
+        "once. Get the id from adminGetUserCredentials. Returns 404 when the key does not exist " +
+        "or belongs to another user. `teamId` is the team of a team-scoped key, or null.",
+      scope: "admin:write",
+      responses: {
+        200: jsonResponse({ description: "The key was revoked.", schema: adminRevokedApiKeySchema }),
+      },
+    }),
+    apiValidator("param", adminUserApiKeyParamSchema),
+    async (c) => c.json(await revokeUserApiKey(c.req.valid("param"))),
+  )
+  .delete(
+    "/users/:userId/connected-apps/:grantId",
+    ...adminOperation({
+      operationId: "adminRevokeUserConnectedApp",
+      tags: [ADMIN_API_TAGS.users],
+      summary: "Revoke a user's connected app",
+      description:
+        "Revokes one OAuth grant of the user, with its tokens. The app loses access to this " +
+        "account at once, and must ask for consent again. Other users of the app keep their " +
+        "grants. Get the `grantId` from adminGetUserCredentials. To remove the app for every " +
+        "user, call adminDeleteOAuthApp.",
+      scope: "admin:write",
+      responses: {
+        200: jsonResponse({ description: "The grant was revoked.", schema: successSchema }),
+      },
+    }),
+    apiValidator("param", adminUserConnectedAppParamSchema),
+    async (c) => c.json(await revokeUserConnectedApp(c.req.valid("param"))),
   );

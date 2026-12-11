@@ -228,9 +228,8 @@ export async function setOAuthAppVerified({
   return row ? toSummary(row) : null;
 }
 
-export async function deleteOAuthApp(clientId: string): Promise<void> {
-  const db = getDB();
-  await db.delete(oauthAppTable).where(eq(oauthAppTable.clientId, clientId));
+export async function deleteOAuthAppRow(clientId: string): Promise<void> {
+  await getDB().delete(oauthAppTable).where(eq(oauthAppTable.clientId, clientId));
 }
 
 // Renewal candidates: verified rows not tried since `dueBefore` (null = never), oldest first, with a

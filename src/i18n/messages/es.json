@@ -10,8 +10,8 @@
     "ApiScopes": {
       "profile:read": "Leer el perfil, las sesiones y las preferencias de tu cuenta.",
       "profile:write": "Actualizar el perfil de tu cuenta y revocar tus sesiones.",
-      "teams:read": "Listar los equipos a los que perteneces y leer sus detalles.",
-      "teams:write": "Crear equipos y cambiar los detalles de los equipos.",
+      "teams:read": "Listar los equipos a los que perteneces, leer sus detalles y listar las invitaciones que recibiste.",
+      "teams:write": "Crear equipos, cambiar los detalles de los equipos y aceptar las invitaciones que recibiste.",
       "members:read": "Listar los miembros de tus equipos.",
       "members:write": "Cambiar y eliminar miembros de tus equipos.",
       "invites:write": "Enviar y revocar invitaciones a tus equipos.",

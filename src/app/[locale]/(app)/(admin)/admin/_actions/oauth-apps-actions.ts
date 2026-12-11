@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { ADMIN_OAUTH_APPS_PATH } from "@/constants";
-import { deleteOAuthApp, listOAuthApps, setOAuthAppVerified } from "@/lib/oauth/oauth-apps";
-import { getOAuthHelpers } from "@/lib/oauth/provider-api";
+import { deleteOAuthApp } from "@/lib/oauth/connected-apps";
+import { listOAuthApps, setOAuthAppVerified } from "@/lib/oauth/oauth-apps";
 import { actionClient } from "@/lib/safe-action";
 import {
   listOAuthAppsSchema,
@@ -53,15 +53,12 @@ export const setOAuthAppVerifiedAction = actionClient
     return { clientId: input.clientId };
   });
 
-// `deleteClient` cascades: every grant for this client, across all users, and their tokens go
-// with it. The D1 row is removed after, so a failed cascade leaves the app visible and retryable.
 export const deleteOAuthAppAction = actionClient
   .metadata({ actionName: "deleteOAuthAppAction" })
   .inputSchema(oauthAppClientIdSchema)
   .action(async ({ parsedInput: input }) => {
     await requireAdmin();
 
-    await getOAuthHelpers().deleteClient(input.clientId);
     await deleteOAuthApp(input.clientId);
     revalidatePath(ADMIN_OAUTH_APPS_PATH);
 

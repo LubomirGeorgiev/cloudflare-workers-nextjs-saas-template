@@ -7,7 +7,9 @@ import { adminOperation } from "@/api/admin/operation";
 import { apiValidator } from "@/api/middleware/problem-json";
 import { jsonResponse } from "@/api/openapi";
 import type { ApiEnv } from "@/api/types";
+import { loadConnectedApps } from "@/lib/oauth/load-connected-apps";
 import { listOAuthApps, setOAuthAppVerified } from "@/lib/oauth/oauth-apps";
+import { successSchema } from "@/schemas/api/common.schema";
 import { ActionError } from "@/lib/action-error";
 import { v } from "@/lib/validation";
 import {
@@ -94,5 +96,29 @@ export const adminOAuthAppRoutes = new Hono<ApiEnv>()
       }
 
       return c.json(toOAuthAppResponse(app));
+    },
+  )
+  .delete(
+    "/oauth-apps/:clientId",
+    ...adminOperation({
+      operationId: "adminDeleteOAuthApp",
+      tags: [ADMIN_API_TAGS.oauthApps],
+      summary: "Delete an OAuth app",
+      description:
+        "Deletes a registered OAuth client for every user. All of its grants and tokens are " +
+        "revoked, so every user who connected the app loses the connection at once. The client " +
+        "can register again, and users must then give consent again. Returns 404 for an unknown " +
+        "client. To disconnect the app from one user only, call adminRevokeUserConnectedApp.",
+      scope: "admin:write",
+      responses: {
+        200: jsonResponse({ description: "The app was deleted.", schema: successSchema }),
+      },
+    }),
+    apiValidator("param", adminOAuthAppClientIdParamSchema),
+    async (c) => {
+      const { deleteOAuthApp } = await loadConnectedApps();
+      await deleteOAuthApp(c.req.valid("param").clientId);
+
+      return c.json({ success: true as const });
     },
   );

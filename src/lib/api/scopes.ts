@@ -20,11 +20,11 @@ export const API_SCOPES = {
     accountOnly: true,
   },
   "teams:read": {
-    description: "List the teams you belong to and read their details.",
+    description: "List the teams you belong to, read their details, and list the invitations sent to you.",
     accountOnly: false,
   },
   "teams:write": {
-    description: "Create teams and change team details.",
+    description: "Create teams, change team details, and accept the invitations sent to you.",
     accountOnly: false,
   },
   "members:read": {

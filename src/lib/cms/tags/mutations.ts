@@ -4,6 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 
 import { getDB } from "@/db";
 import { cmsTagTable, type CmsTag } from "@/db/schema";
+import { ActionError } from "@/lib/action-error";
 import {
   getCmsTagGroupEntryRefs,
   invalidateCmsTagGroupCaches,
@@ -54,7 +55,7 @@ async function assertCanonicalTagSlugAvailable(slug: string) {
   });
 
   if (existingTag) {
-    throw new Error(`Tag with slug "${slug}" already exists`);
+    throw new ActionError("CONFLICT", `Tag with slug "${slug}" already exists`);
   }
 }
 
@@ -65,7 +66,7 @@ async function getCmsTagOrThrow(id: string) {
   });
 
   if (!existingTag) {
-    throw new Error(`Tag with id "${id}" not found`);
+    throw new ActionError("NOT_FOUND", `Tag with id "${id}" not found`);
   }
 
   return existingTag;
@@ -76,7 +77,8 @@ async function assertTagNameAvailable({
   name,
   locale,
 }: {
-  id: string;
+  // The tag being renamed, so its own row is not a conflict. Omit it for a new tag.
+  id?: string;
   name: string | undefined;
   locale: Locale;
 }) {
@@ -90,7 +92,7 @@ async function assertTagNameAvailable({
   });
 
   if (conflictingName && conflictingName.id !== id) {
-    throw new Error(`A tag named "${name}" already exists`);
+    throw new ActionError("CONFLICT", `A tag named "${name}" already exists`);
   }
 }
 
@@ -109,65 +111,7 @@ async function assertTagGroupSlugAvailable({
     .limit(1);
 
   if (conflictingTag) {
-    throw new Error(`Tag with slug "${slug}" already exists`);
-  }
-}
-
-async function cascadeTagGroupFields({
-  existingTag,
-  slug,
-  color,
-}: {
-  existingTag: CmsTag;
-  slug: string | undefined;
-  color: string | undefined;
-}) {
-  await cascadeTagGroupSlug({
-    existingSlug: existingTag.slug,
-    slug,
-  });
-  await cascadeTagGroupColor({
-    groupSlug: slug ?? existingTag.slug,
-    existingColor: existingTag.color,
-    color,
-  });
-}
-
-// `slug` and `color` are group-level: cascade them to every sibling so the
-// translation group stays linked and visually consistent.
-async function cascadeTagGroupSlug({
-  existingSlug,
-  slug,
-}: {
-  existingSlug: string;
-  slug: string | undefined;
-}) {
-  if (slug === undefined || slug === existingSlug) {
-    return;
-  }
-
-  const db = getDB();
-  await db
-    .update(cmsTagTable)
-    .set({ slug })
-    .where(eq(cmsTagTable.slug, existingSlug));
-}
-
-async function cascadeTagGroupColor({
-  groupSlug,
-  existingColor,
-  color,
-}: {
-  groupSlug: string;
-  existingColor: string | null;
-  color: string | undefined;
-}) {
-  if (color !== undefined && color !== existingColor) {
-    const db = getDB();
-    await db
-      .update(cmsTagTable)
-      .set({ color })
-      .where(eq(cmsTagTable.slug, groupSlug));
+    throw new ActionError("CONFLICT", `Tag with slug "${slug}" already exists`);
   }
 }
 
@@ -258,6 +202,8 @@ export async function createCmsTag(params: CreateCmsTagParams) {
   const db = getDB();
 
   await assertCanonicalTagSlugAvailable(slug);
+  // Without this check, the unique index refuses a duplicate name with a raw database error.
+  await assertTagNameAvailable({ name, locale: DEFAULT_LOCALE });
 
   const [newTag] = await db.insert(cmsTagTable).values({
     name,
@@ -298,18 +244,32 @@ export async function updateCmsTag(params: UpdateCmsTagParams) {
     await assertTagGroupSlugAvailable({ slug, existingSlug: existingTag.slug });
   }
 
-  const [updatedTag] = await db
+  const rowFields = Object.fromEntries(
+    Object.entries({ name, slug, description, color }).filter(([__, value]) => value !== undefined)
+  );
+
+  if (Object.keys(rowFields).length === 0) {
+    return existingTag;
+  }
+
+  // `slug` and `color` are group-level, so every sibling of the translation group takes them too.
+  const groupFields = {
+    ...(isSlugChanging && { slug }),
+    ...(color !== undefined && color !== existingTag.color && { color }),
+  };
+  const rowUpdate = db
     .update(cmsTagTable)
-    .set({
-      name,
-      slug,
-      description,
-      color,
-    })
+    .set(rowFields)
     .where(eq(cmsTagTable.id, id))
     .returning();
 
-  await cascadeTagGroupFields({ existingTag, slug, color });
+  // One batch keyed on the original slug, so the row and its siblings cannot split into two groups.
+  const [[updatedTag]] = Object.keys(groupFields).length > 0
+    ? await db.batch([
+      rowUpdate,
+      db.update(cmsTagTable).set(groupFields).where(eq(cmsTagTable.slug, existingTag.slug)),
+    ])
+    : [await rowUpdate];
 
   // After the cascade the whole group shares the new slug, so resolve affected
   // entries by it (falls back to the unchanged slug when only name/description moved).
@@ -326,13 +286,7 @@ export async function deleteCmsTag(id: DeleteCmsTagParams) {
 
   const db = getDB();
 
-  const existingTag = await db.query.cmsTagTable.findFirst({
-    where: { id: validated },
-  });
-
-  if (!existingTag) {
-    return undefined;
-  }
+  const existingTag = await getCmsTagOrThrow(validated);
 
   // Collect the entries that reference this tag before the delete cascades the
   // junction rows away — afterward they'd be unrecoverable for invalidation.

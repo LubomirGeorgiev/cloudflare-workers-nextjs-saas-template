@@ -296,7 +296,7 @@ function assertInvitationAcceptable(invitation: Pick<AcceptableInvitation, "expi
     throw new ActionError("CONFLICT", { key: "Client.Dashboard.Teams.errorInvitationAlreadyAccepted" });
   }
 
-  throw new ActionError("ERROR", { key: "Client.Dashboard.Teams.errorInvitationExpired" });
+  throw new ActionError("PRECONDITION_FAILED", { key: "Client.Dashboard.Teams.errorInvitationExpired" });
 }
 
 // A refused join write re-reads the invitation, so a removal or revoke that deleted it mid-accept

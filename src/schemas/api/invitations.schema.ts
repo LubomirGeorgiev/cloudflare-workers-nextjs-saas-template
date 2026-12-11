@@ -30,6 +30,32 @@ export const invitationSchema = v.object({
 
 export const invitationListSchema = v.array(invitationSchema);
 
+// An invitation sent to the caller. It names the team and the inviter, not the invitee email.
+const myInvitationSchema = v.object({
+  id: v.pipe(v.string(), v.examples([API_ID_EXAMPLES.invitation])),
+  team: v.object({
+    id: v.pipe(v.string(), v.examples([API_ID_EXAMPLES.team])),
+    name: v.string(),
+    slug: v.string(),
+  }),
+  roleId: v.string(),
+  isSystemRole: v.boolean(),
+  invitedBy: v.object({
+    firstName: v.nullable(v.string()),
+    lastName: v.nullable(v.string()),
+    email: v.nullable(v.string()),
+  }),
+  createdAt: isoDateSchema,
+  expiresAt: isoDateSchema,
+});
+
+export const myInvitationListSchema = v.array(myInvitationSchema);
+
+export const acceptedInvitationSchema = v.object({
+  teamId: v.pipe(v.string(), v.examples([API_ID_EXAMPLES.team])),
+  teamSlug: v.string(),
+});
+
 const teamRoleSchema = v.object({
   // Pass this back as `roleId` to createTeamInvitation, with the matching `isSystemRole`.
   roleId: v.string(),

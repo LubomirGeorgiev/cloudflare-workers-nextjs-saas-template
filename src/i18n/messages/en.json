@@ -10,8 +10,8 @@
     "ApiScopes": {
       "profile:read": "Read your account profile, sessions, and preferences.",
       "profile:write": "Update your account profile and revoke your sessions.",
-      "teams:read": "List the teams you belong to and read their details.",
-      "teams:write": "Create teams and change team details.",
+      "teams:read": "List the teams you belong to, read their details, and list the invitations sent to you.",
+      "teams:write": "Create teams, change team details, and accept the invitations sent to you.",
       "members:read": "List the members of your teams.",
       "members:write": "Change and remove members of your teams.",
       "invites:write": "Send and revoke invitations to your teams.",

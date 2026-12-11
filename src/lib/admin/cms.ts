@@ -4,22 +4,16 @@ import { eq, sql } from "drizzle-orm";
 
 import type { CollectionsUnion } from "@/../cms.config";
 import { getDB } from "@/db";
-import { cmsEntryTable } from "@/db/schema";
+import { cmsEntryTable, type CmsEntry } from "@/db/schema";
 
 // A small index over `cms_entry` for the internal admin API, over all statuses and locales. It does
 // not use `getFreshCmsCollection`, which filters by locale and would bring the TipTap tree into the
 // API bundle and the OpenAPI generator. Publishing stays in `entry/publishing.ts`.
 
-interface AdminCmsEntrySummary {
-  id: string;
-  collection: string;
-  slug: string;
-  title: string;
-  status: string;
-  locale: string | null;
-  publishedAt: Date | null;
-  updatedAt: Date | null;
-}
+type AdminCmsEntrySummary = Pick<
+  CmsEntry,
+  "id" | "collection" | "slug" | "title" | "status" | "locale" | "publishedAt" | "updatedAt"
+>;
 
 interface AdminCmsEntryPage {
   entries: AdminCmsEntrySummary[];

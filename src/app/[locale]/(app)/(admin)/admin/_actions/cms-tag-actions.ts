@@ -97,7 +97,14 @@ export const deleteCmsTagAction = actionClient
   .action(({ parsedInput: input }) => withCmsCachePurgeReport(async () => {
     await requireAdmin();
 
-    const deletedTag = await deleteCmsTag(input.id);
+    // The panel delete stays idempotent: a tag that is already gone still counts as deleted.
+    const deletedTag = await deleteCmsTag(input.id).catch((error: unknown) => {
+      if (error instanceof ActionError && error.code === "NOT_FOUND") {
+        return undefined;
+      }
+
+      throw error;
+    });
 
     revalidateCmsTagPaths(deletedTag?.slug);
 

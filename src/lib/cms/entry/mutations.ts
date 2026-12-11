@@ -1,7 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
-import type { JSONContent } from "@tiptap/core";
+import { eq, inArray } from "drizzle-orm";
 
 import { cmsConfig, type CollectionsUnion } from "@/../cms.config";
 import { CMS_ENTRY_STATUS } from "@/app/enums";
@@ -10,6 +9,8 @@ import {
   cmsEntryMediaTable,
   cmsEntryTable,
   cmsEntryTagTable,
+  cmsTagTable,
+  createCmsEntryId,
   type CmsEntry,
 } from "@/db/schema";
 import { ActionError } from "@/lib/action-error";
@@ -61,6 +62,10 @@ import { DEFAULT_LOCALE, isKnownLocale } from "@/i18n/config";
 import type { SourceContentHashes } from "@/types/cms";
 import { v } from "@/lib/validation";
 import { idField } from "@/schemas/fields";
+import { chunk } from "@/utils/chunk";
+
+// A tag link row binds about six parameters, so ten rows stay under D1's 100 per statement.
+const TAG_LINK_INSERT_CHUNK_SIZE = 10;
 
 // Admin tooling is English-only, so this is plain copy, not a catalog key.
 const RETRANSLATE_UNAVAILABLE_MESSAGE =
@@ -69,7 +74,7 @@ const RETRANSLATE_UNAVAILABLE_MESSAGE =
 
 export async function createCmsEntry<T extends CollectionsUnion>(
   params: CreateCmsEntryParams<T>
-): Promise<CmsEntry> {
+): Promise<CmsEntryWithTagIds> {
   const validated = v.parse(createCmsEntryParamsSchema, params);
   const { collectionSlug, slug, title, content, fields, seoDescription, status, publishedAt, createdBy, tagIds, featuredImageId } = validated;
 
@@ -105,12 +110,16 @@ export async function createCmsEntry<T extends CollectionsUnion>(
   });
 
   if (existingEntry) {
-    throw new Error(`Entry with slug "${slug}" already exists in collection "${collection.slug}" for locale "${DEFAULT_LOCALE}"`);
+    throw new ActionError("CONFLICT", `Entry with slug "${slug}" already exists in collection "${collection.slug}" for locale "${DEFAULT_LOCALE}"`);
   }
 
   const finalPublishedAt = handlePublishedAt(status, publishedAt);
+  const uniqueTagIds = await assertCmsTagsExist(tagIds);
+  // The id is made here so the entry row and its tag links insert in one atomic batch.
+  const entryId = createCmsEntryId();
 
-  const [newEntry] = await db.insert(cmsEntryTable).values({
+  const entryInsert = db.insert(cmsEntryTable).values({
+    id: entryId,
     collection: collection.slug as CollectionsUnion,
     slug,
     locale: DEFAULT_LOCALE,
@@ -124,20 +133,15 @@ export async function createCmsEntry<T extends CollectionsUnion>(
     featuredImageId,
   }).returning();
 
-  if (tagIds && tagIds.length > 0) {
-    await db.insert(cmsEntryTagTable).values(
-      tagIds.map((tagId: string) => ({
-        entryId: newEntry.id,
-        tagId,
-      }))
-    );
-  }
+  const [[newEntry]] = uniqueTagIds.length > 0
+    ? await db.batch([entryInsert, ...insertEntryTagLinks({ entryId, tagIds: uniqueTagIds })])
+    : [await entryInsert];
 
   await syncCreatedEntrySideEffects({ entry: newEntry });
 
   await syncCmsPublishSchedule(newEntry);
 
-  return newEntry;
+  return { ...newEntry, tagIds: uniqueTagIds };
 }
 
 async function syncCreatedEntrySideEffects({
@@ -194,7 +198,7 @@ async function resolveUpdatedSeoDescription({
 
   const generatedDescription = await generateSeoDescription({
     title: title ?? existingEntry.title,
-    content: (content ?? existingEntry.content) as JSONContent,
+    content: content ?? existingEntry.content,
     collectionSlug: existingEntry.collection,
     // `locale` is a raw text column; fall back to the default if it left the catalog.
     locale: isKnownLocale(existingEntry.locale) ? existingEntry.locale : DEFAULT_LOCALE,
@@ -203,7 +207,7 @@ async function resolveUpdatedSeoDescription({
   return generatedDescription || seoDescription;
 }
 
-export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsEntry | null> {
+export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsEntryWithTagIds | null> {
   const validated = v.parse(updateCmsEntryParamsSchema, params);
   const { id, slug, title, content, fields, seoDescription, status, publishedAt, tagIds, featuredImageId, sourceContentHashes } = validated;
 
@@ -214,7 +218,7 @@ export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsE
   });
 
   if (!existingEntry) {
-    throw new Error(`Entry with id "${id}" not found`);
+    throw new ActionError("NOT_FOUND", `Entry with id "${id}" not found`);
   }
 
   const collection = cmsConfig.collections[existingEntry.collection];
@@ -242,6 +246,8 @@ export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsE
     await assertCmsSlugAvailable({ collection: existingEntry.collection, slug });
   }
 
+  const uniqueTagIds = tagIds === undefined ? undefined : await assertCmsTagsExist(tagIds);
+
   const finalStatus = status ?? existingEntry.status;
   const finalPublishedAt = publishedAt !== undefined
     ? handlePublishedAt(finalStatus, publishedAt, existingEntry.publishedAt)
@@ -263,37 +269,30 @@ export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsE
     Object.entries(updateData).filter(([__, value]) => value !== undefined)
   );
 
+  // A tags-only change still bumps updatedAt, because the tags are part of the entry.
   const entryUpdate = db
     .update(cmsEntryTable)
-    .set(filteredUpdateData)
+    .set(Object.keys(filteredUpdateData).length > 0 ? filteredUpdateData : { updatedAt: new Date() })
     .where(eq(cmsEntryTable.id, id))
     .returning();
 
-  // D1 has no transactions: one batch, so the edited row and its locale siblings move together.
+  const groupSlugRename = isSlugChanging
+    ? [cmsGroupSlugRenameQuery({
+      collection: existingEntry.collection,
+      fromSlug: existingEntry.slug,
+      toSlug: slug,
+    })]
+    : [];
+  const tagLinkWrites = uniqueTagIds === undefined
+    ? []
+    : [
+      db.delete(cmsEntryTagTable).where(eq(cmsEntryTagTable.entryId, id)),
+      ...insertEntryTagLinks({ entryId: id, tagIds: uniqueTagIds }),
+    ];
+
+  // D1 has no transactions: one batch, so the row, its locale siblings, and its tag links move together.
   // Only the edited row gets a version snapshot; the siblings are not re-versioned.
-  const [[updatedEntry]] = isSlugChanging
-    ? await db.batch([
-      entryUpdate,
-      cmsGroupSlugRenameQuery({
-        collection: existingEntry.collection,
-        fromSlug: existingEntry.slug,
-        toSlug: slug,
-      }),
-    ])
-    : [await entryUpdate];
-
-  if (tagIds) {
-    await db.delete(cmsEntryTagTable).where(eq(cmsEntryTagTable.entryId, id));
-
-    if (tagIds.length > 0) {
-      await db.insert(cmsEntryTagTable).values(
-        tagIds.map((tagId: string) => ({
-          entryId: id,
-          tagId,
-        }))
-      );
-    }
-  }
+  const [[updatedEntry]] = await db.batch([entryUpdate, ...groupSlugRename, ...tagLinkWrites]);
 
   if (content !== undefined || featuredImageId !== undefined) {
     await syncEntryMediaRelationships({
@@ -321,7 +320,7 @@ export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsE
     existingEntry,
     snapshot: {
       title: title ?? existingEntry.title,
-      content: (content ?? existingEntry.content) as JSONContent,
+      content: content ?? existingEntry.content,
       fields: validatedFields ?? existingEntry.fields,
       slug: slug ?? existingEntry.slug,
       seoDescription: finalSeoDescription ?? existingEntry.seoDescription,
@@ -350,7 +349,48 @@ export async function updateCmsEntry(params: UpdateCmsEntryParams): Promise<CmsE
 
   await syncCmsPublishSchedule(updatedEntry);
 
-  return updatedEntry || null;
+  return updatedEntry
+    ? { ...updatedEntry, tagIds: uniqueTagIds ?? await getCmsEntryTagIds(id) }
+    : null;
+}
+
+// Checked before the first write, so an unknown tag id cannot leave a half-saved entry.
+async function assertCmsTagsExist(tagIds: string[] | undefined): Promise<string[]> {
+  const uniqueTagIds = [...new Set(tagIds ?? [])];
+
+  if (uniqueTagIds.length === 0) {
+    return uniqueTagIds;
+  }
+
+  const foundTags = await getDB()
+    .select({ id: cmsTagTable.id })
+    .from(cmsTagTable)
+    .where(inArray(cmsTagTable.id, uniqueTagIds));
+  const foundIds = new Set(foundTags.map((tag) => tag.id));
+  const unknownIds = uniqueTagIds.filter((tagId) => !foundIds.has(tagId));
+
+  if (unknownIds.length > 0) {
+    throw new ActionError("BAD_REQUEST", `Unknown tag ids: ${unknownIds.join(", ")}`);
+  }
+
+  return uniqueTagIds;
+}
+
+async function getCmsEntryTagIds(entryId: string): Promise<string[]> {
+  const links = await getDB()
+    .select({ tagId: cmsEntryTagTable.tagId })
+    .from(cmsEntryTagTable)
+    .where(eq(cmsEntryTagTable.entryId, entryId));
+
+  return links.map((link) => link.tagId);
+}
+
+function insertEntryTagLinks({ entryId, tagIds }: { entryId: string; tagIds: string[] }) {
+  const db = getDB();
+
+  return chunk({ items: tagIds, size: TAG_LINK_INSERT_CHUNK_SIZE }).map((tagIdChunk) =>
+    db.insert(cmsEntryTagTable).values(tagIdChunk.map((tagId) => ({ entryId, tagId })))
+  );
 }
 
 export async function deleteCmsEntry(params: DeleteCmsEntryParams): Promise<CmsEntry> {
@@ -364,7 +404,7 @@ export async function deleteCmsEntry(params: DeleteCmsEntryParams): Promise<CmsE
   });
 
   if (!existingEntry) {
-    throw new Error(`Entry with id "${id}" not found`);
+    throw new ActionError("NOT_FOUND", `Entry with id "${id}" not found`);
   }
 
   const collectionSlug = existingEntry.collection;
@@ -531,7 +571,7 @@ async function loadTranslationWithSource(id: string): Promise<{
 
   const translationEntry = await db.query.cmsEntryTable.findFirst({ where: { id } });
   if (!translationEntry) {
-    throw new Error(`Entry with id "${id}" not found`);
+    throw new ActionError("NOT_FOUND", `Entry with id "${id}" not found`);
   }
   if (translationEntry.locale === DEFAULT_LOCALE) {
     throw new Error("The default-locale entry is the source and is never out of date");
@@ -641,3 +681,6 @@ export async function markCmsEntryTranslationReviewed(
 
   return snapshotSourceContentHashes(translationEntry.id, currentHashes);
 }
+
+/** An entry with the ids of its tags, so a caller does not read the entry again after a write. */
+export type CmsEntryWithTagIds = CmsEntry & { tagIds: string[] };

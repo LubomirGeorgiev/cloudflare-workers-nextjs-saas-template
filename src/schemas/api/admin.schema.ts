@@ -20,7 +20,13 @@ import {
   nullableIsoDateSchema,
 } from "@/schemas/api/common.schema";
 import { adminAlertListFilterFields, markAdminAlertReadSchema } from "@/schemas/admin-alerts.schema";
-import { banDecisionFields } from "@/schemas/admin-users.schema";
+import { setTeamNameSchema } from "@/schemas/admin-teams.schema";
+import {
+  banDecisionFields,
+  removeUserFromTeamSchema,
+  revokeUserApiKeySchema,
+  revokeUserConnectedAppSchema,
+} from "@/schemas/admin-users.schema";
 import { createBlockedEmailFields } from "@/schemas/admin-blocked-emails.schema";
 import { idField } from "@/schemas/fields";
 import { teamLimitOverridesSchema } from "@/schemas/limit-overrides.schema";
@@ -102,37 +108,6 @@ export const adminOAuthAppSchema = v.object({
 
 export const adminOAuthAppListSchema = v.object({
   apps: v.array(adminOAuthAppSchema),
-  totalCount: v.number(),
-  page: v.number(),
-  pageSize: v.number(),
-  totalPages: v.number(),
-});
-
-// Validated against the deployment's configured collections, never a hard-coded list: a fork that
-// renames or adds a collection gets a correct schema without touching this file.
-export const adminListCmsEntriesQuerySchema = v.object({
-  collection: collectionSchema,
-  page: pageField,
-  pageSize: pageSizeField,
-});
-
-export const adminCmsEntryIdParamSchema = v.object({
-  entryId: idField("Entry ID is required"),
-});
-
-export const adminCmsEntrySchema = v.object({
-  id: v.string(),
-  collection: v.string(),
-  slug: v.string(),
-  title: v.string(),
-  status: v.string(),
-  locale: v.nullable(v.string()),
-  publishedAt: nullableIsoDateSchema,
-  updatedAt: nullableIsoDateSchema,
-});
-
-export const adminCmsEntryListSchema = v.object({
-  entries: v.array(adminCmsEntrySchema),
   totalCount: v.number(),
   page: v.number(),
   pageSize: v.number(),
@@ -351,4 +326,57 @@ export const adminMarkAlertReadResultSchema = v.object({
 
 export const adminMarkAllAlertsReadResultSchema = v.object({
   markedCount: v.number(),
+});
+
+// The panel's own field rules, so a name or id the panel refuses is refused here too.
+export const adminRenameTeamBodySchema = v.omit(setTeamNameSchema, ["teamId"]);
+
+export const adminRenamedTeamSchema = v.object({
+  id: v.string(),
+  name: v.string(),
+  slug: v.string(),
+});
+
+export const adminTeamMemberParamSchema = removeUserFromTeamSchema;
+
+export const adminUserApiKeyParamSchema = revokeUserApiKeySchema;
+
+export const adminUserConnectedAppParamSchema = revokeUserConnectedAppSchema;
+
+export const adminUserCredentialsSchema = v.object({
+  apiKeys: v.array(v.object({
+    id: v.string(),
+    name: v.string(),
+    keyPrefix: v.string(),
+    last4: v.string(),
+    scopes: v.array(v.string()),
+    teamId: v.nullable(v.string()),
+    teamName: v.nullable(v.string()),
+    createdAt: isoDateSchema,
+    lastUsedAt: nullableIsoDateSchema,
+    expiresAt: nullableIsoDateSchema,
+  })),
+  connectedApps: v.array(v.object({
+    grantId: v.string(),
+    clientId: v.string(),
+    name: v.nullable(v.string()),
+    isVerified: v.boolean(),
+    scopes: v.array(v.string()),
+    grantedAt: nullableIsoDateSchema,
+  })),
+  teams: v.array(v.object({
+    teamId: v.string(),
+    teamName: v.string(),
+    teamSlug: v.string(),
+    roleId: v.string(),
+    roleName: v.nullable(v.string()),
+    isSystemRole: v.boolean(),
+    isActive: v.boolean(),
+    joinedAt: nullableIsoDateSchema,
+  })),
+});
+
+export const adminRevokedApiKeySchema = v.object({
+  success: v.literal(true),
+  teamId: v.nullable(v.string()),
 });

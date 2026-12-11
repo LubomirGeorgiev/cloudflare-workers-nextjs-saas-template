@@ -24,7 +24,7 @@ import {
 import { DEFAULT_PLAN_ID, TEAM_PLANS, TEAM_PLAN_IDS, type TeamPlanId } from "@/constants/plans";
 import { SYSTEM_ROLES_ENUM } from "@/constants/team-roles";
 import { getDB } from "@/db";
-import { apiKeyTable, teamMembershipTable, teamTable, userTable } from "@/db/schema";
+import { apiKeyTable, teamInvitationTable, teamMembershipTable, teamTable, userTable } from "@/db/schema";
 import {
   API_SCOPE_NAMES,
   TEAM_KEY_SCOPES,
@@ -34,6 +34,7 @@ import {
 import { PROBLEM_BY_CODE, PROBLEM_JSON_CONTENT_TYPE } from "@/lib/api/errors";
 import { FIELD_ERROR_CODES } from "@/lib/api/field-errors";
 import { generateApiKey } from "@/utils/api-key-format";
+import { generateInvitationToken, hashInvitationToken } from "@/lib/teams/invitation-tokens";
 
 const db = getDB();
 const ORIGIN = "https://example.com";
@@ -569,6 +570,96 @@ test("pending invitations are listed for a team", async () => {
 
   expect(response.status).toBe(200);
   expect(body).toEqual([]);
+});
+
+async function seedInvitation({
+  teamId,
+  email,
+  invitedBy,
+  expiresAt = new Date(Date.now() + 86_400_000),
+}: {
+  teamId: string;
+  email: string;
+  invitedBy: string;
+  expiresAt?: Date;
+}): Promise<string> {
+  const id = uid("tinv");
+
+  await db.insert(teamInvitationTable).values({
+    id,
+    teamId,
+    email,
+    roleId: SYSTEM_ROLES_ENUM.MEMBER,
+    isSystemRole: 1,
+    token: await hashInvitationToken(generateInvitationToken()),
+    invitedBy,
+    expiresAt,
+  });
+
+  return id;
+}
+
+test("an invitee lists and accepts an invitation sent to them", async () => {
+  const [owner, invitee] = await Promise.all([seedUser(), seedUser()]);
+  const teamId = await seedTeam({ userId: owner.id });
+  const invitationId = await seedInvitation({ teamId, email: invitee.email, invitedBy: owner.id });
+  const secret = await seedKey({ userId: invitee.id, scopes: ["teams:read", "teams:write"] });
+
+  const listed = await call("/me/invitations", { secret });
+  expect(listed.response.status).toBe(200);
+  expect(listed.body).toEqual([expect.objectContaining({
+    id: invitationId,
+    team: expect.objectContaining({ id: teamId }),
+    roleId: SYSTEM_ROLES_ENUM.MEMBER,
+    invitedBy: expect.objectContaining({ email: owner.email }),
+  })]);
+
+  const accepted = await call(`/me/invitations/${invitationId}/accept`, { secret, method: "POST" });
+  expect(accepted.response.status).toBe(200);
+  expect(accepted.body).toEqual({ teamId, teamSlug: expect.any(String) });
+
+  const membership = await db.query.teamMembershipTable.findFirst({ where: { teamId, userId: invitee.id } });
+  expect(membership?.roleId).toBe(SYSTEM_ROLES_ENUM.MEMBER);
+  expect((await call("/me/invitations", { secret })).body).toEqual([]);
+
+  const again = await call(`/me/invitations/${invitationId}/accept`, { secret, method: "POST" });
+  expect(again.response.status).toBe(PROBLEM_BY_CODE.CONFLICT.status);
+  expect(again.body.code).toBe("CONFLICT");
+});
+
+test("an invitation to another address reads as unknown, and an expired one as a failed precondition", async () => {
+  const [owner, invitee, stranger] = await Promise.all([seedUser(), seedUser(), seedUser()]);
+  const teamId = await seedTeam({ userId: owner.id });
+  const othersId = await seedInvitation({ teamId, email: stranger.email, invitedBy: owner.id });
+  const expiredId = await seedInvitation({
+    teamId,
+    email: invitee.email,
+    invitedBy: owner.id,
+    expiresAt: new Date(Date.now() - 1000),
+  });
+  const secret = await seedKey({ userId: invitee.id, scopes: ["teams:read", "teams:write"] });
+
+  const others = await call(`/me/invitations/${othersId}/accept`, { secret, method: "POST" });
+  const expired = await call(`/me/invitations/${expiredId}/accept`, { secret, method: "POST" });
+
+  expect(others.response.status).toBe(PROBLEM_BY_CODE.NOT_FOUND.status);
+  expect(expired.response.status).toBe(PROBLEM_BY_CODE.PRECONDITION_FAILED.status);
+  expect(expired.body.code).toBe("PRECONDITION_FAILED");
+  expect((await call("/me/invitations", { secret })).body).toEqual([]);
+});
+
+test("a team key cannot list or accept the owner's invitations", async () => {
+  const [owner, invitee] = await Promise.all([seedUser(), seedUser()]);
+  const ownTeamId = await seedTeam({ userId: invitee.id });
+  const teamId = await seedTeam({ userId: owner.id });
+  const invitationId = await seedInvitation({ teamId, email: invitee.email, invitedBy: owner.id });
+  const secret = await seedKey({ userId: invitee.id, scopes: ["teams:read", "teams:write"], teamId: ownTeamId });
+
+  const listed = await call("/me/invitations", { secret });
+  const accepted = await call(`/me/invitations/${invitationId}/accept`, { secret, method: "POST" });
+
+  expect(listed.response.status).toBe(PROBLEM_BY_CODE.FORBIDDEN.status);
+  expect(accepted.response.status).toBe(PROBLEM_BY_CODE.FORBIDDEN.status);
 });
 
 test("a team's assignable roles are listed for discovery", async () => {

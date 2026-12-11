@@ -67,6 +67,7 @@ const {
 } = await import("./cms-tag-actions");
 const { reportCmsCachePurge } = await import("@/lib/cms/cms-cache-purge-report");
 const { CMS_CACHE_PURGE_OK, CMS_PURGE_STATUS } = await import("@/constants/cache-purge");
+const { ActionError } = await import("@/lib/action-error");
 
 const ZONE_PURGE_FAILED = { ...CMS_CACHE_PURGE_OK, zone: CMS_PURGE_STATUS.FAILED };
 
@@ -129,6 +130,24 @@ describe("CMS tag actions", () => {
       expect(revalidatePathMock).toHaveBeenCalledWith(`${prefix}${CMS_TAGS_PAGE_PATH}`);
       expect(revalidatePathMock).toHaveBeenCalledWith(`${prefix}${CMS_TAGS_PAGE_PATH}/release-notes`);
     }
+  });
+
+  // A second click on Delete must not show an error for a tag that the first click removed.
+  test("deleteCmsTagAction still succeeds when the tag is already gone", async () => {
+    requireAdminMock.mockResolvedValue({ userId: "usr_admin" });
+    deleteCmsTagMock.mockRejectedValue(new ActionError("NOT_FOUND", "Tag not found"));
+
+    await expect(deleteCmsTagAction({ id: "tag_gone" })).resolves.toEqual(
+      expect.objectContaining({ success: true })
+    );
+    expect(revalidatePathMock).toHaveBeenCalledWith("/admin/cms/tags");
+  });
+
+  test("deleteCmsTagAction passes on other failures", async () => {
+    requireAdminMock.mockResolvedValue({ userId: "usr_admin" });
+    deleteCmsTagMock.mockRejectedValue(new Error("D1 unavailable"));
+
+    await expect(deleteCmsTagAction({ id: "tag_release_notes" })).rejects.toThrow("D1 unavailable");
   });
 
   // The write is saved either way; the tag pages show a warning toast from this field.

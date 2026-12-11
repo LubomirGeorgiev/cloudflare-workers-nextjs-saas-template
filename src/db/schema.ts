@@ -461,9 +461,14 @@ const cmsEntryCommonColumns = {
   createdBy: text().notNull().references(() => userTable.id),
 };
 
+// Exported so a write can link child rows to a new entry inside one batch.
+export function createCmsEntryId(): string {
+  return `cms_ent_${createRandomId()}`;
+}
+
 export const cmsEntryTable = sqliteTable("cms_entry", {
   ...commonColumns,
-  id: text().primaryKey().$defaultFn(() => `cms_ent_${createRandomId()}`).notNull(),
+  id: text().primaryKey().$defaultFn(createCmsEntryId).notNull(),
   collection: text().$type<CollectionsUnion>().notNull(),
   ...cmsEntryCommonColumns,
   status: text({

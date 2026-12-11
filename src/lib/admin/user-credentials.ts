@@ -4,11 +4,8 @@ import { getDB } from "@/db";
 import { ActionError } from "@/lib/action-error";
 import { deleteApiKeysByIds } from "@/lib/api-keys/delete-api-keys";
 import { isLiveApiKey } from "@/lib/api-keys/liveness";
-import {
-  listConnectedAppsForUser,
-  revokeConnectedAppForUser,
-  type ConnectedApp,
-} from "@/lib/oauth/connected-apps";
+import type { ConnectedApp } from "@/lib/oauth/connected-apps";
+import { loadConnectedApps } from "@/lib/oauth/load-connected-apps";
 import { deleteTeamMembership } from "@/lib/teams/team-members";
 import { createCustomRoleNameResolver } from "@/lib/teams/team-roles";
 import { requireAdmin } from "@/utils/auth";
@@ -51,12 +48,18 @@ interface AdminUserCredentials {
 // this is one call that the page can put behind its own Suspense boundary.
 export async function getUserCredentials({ userId }: { userId: string }): Promise<AdminUserCredentials> {
   await requireAdmin();
+  const { listConnectedAppsForUser } = await loadConnectedApps();
 
-  const [connectedApps, apiKeys, teams] = await Promise.all([
+  const [user, connectedApps, apiKeys, teams] = await Promise.all([
+    getDB().query.userTable.findFirst({ where: { id: userId }, columns: { id: true } }),
     listConnectedAppsForUser({ userId }),
     listUserApiKeys(userId),
     listUserTeamMemberships(userId),
   ]);
+  // Same refusal as the revoke paths, so an unknown id never reads as an account with no credentials.
+  if (!user) {
+    throw new ActionError("NOT_FOUND", "User not found");
+  }
 
   return { connectedApps, apiKeys, teams };
 }
@@ -131,6 +134,7 @@ export async function revokeUserConnectedApp({
   grantId: string;
 }): Promise<{ success: true }> {
   await requireAdmin();
+  const { revokeConnectedAppForUser } = await loadConnectedApps();
 
   await revokeConnectedAppForUser({ grantId, userId });
 

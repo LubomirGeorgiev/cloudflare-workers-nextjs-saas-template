@@ -16,6 +16,16 @@ import {
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,
 } from "@/schemas/api/admin.schema";
+import {
+  adminCmsEntryIdParamSchema,
+  adminCmsMediaIdParamSchema,
+  adminCmsTagIdParamSchema,
+  adminListCmsEntriesQuerySchema,
+  adminListCmsMediaQuerySchema,
+  adminUpdateCmsEntryBodySchema,
+  adminUpdateCmsMediaBodySchema,
+  adminUpdateCmsTagBodySchema,
+} from "@/schemas/api/admin-cms.schema";
 import { createInvitationSchema } from "@/schemas/api/invitations.schema";
 import { sessionIdParamSchema } from "@/schemas/api/me.schema";
 import { updateTeamSchema } from "@/schemas/api/teams.schema";
@@ -47,6 +57,14 @@ const apiRequestSchemas: Record<string, unknown> = {
   adminSetTeamLimitOverridesBodySchema,
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,
+  adminCmsEntryIdParamSchema,
+  adminCmsMediaIdParamSchema,
+  adminCmsTagIdParamSchema,
+  adminListCmsEntriesQuerySchema,
+  adminListCmsMediaQuerySchema,
+  adminUpdateCmsEntryBodySchema,
+  adminUpdateCmsMediaBodySchema,
+  adminUpdateCmsTagBodySchema,
   apiKeyIdParamSchema,
   listApiKeysQuerySchema,
   updateApiKeyScopesBodySchema,

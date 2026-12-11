@@ -2,7 +2,8 @@ import "server-only";
 
 import { MAX_OAUTH_GRANTS_PER_USER } from "@/constants";
 
-import { getOAuthAppsByClientIds } from "@/lib/oauth/oauth-apps";
+import { ActionError } from "@/lib/action-error";
+import { deleteOAuthAppRow, getOAuthAppByClientId, getOAuthAppsByClientIds } from "@/lib/oauth/oauth-apps";
 import { getOAuthHelpers } from "@/lib/oauth/provider-api";
 import { requireVerifiedEmail } from "@/utils/auth";
 import { deleteOAuthGrantCache } from "@/utils/kv-oauth-grant";
@@ -132,4 +133,15 @@ export function selectGrantCapEvictions({
     replaced,
     evicted: overflow > 0 ? others.slice(0, overflow) : [],
   };
+}
+
+// `deleteClient` cascades to every grant and token of the client, across all users. The D1 row goes
+// after, so a failed cascade leaves the app listed and the delete can run again.
+export async function deleteOAuthApp(clientId: string): Promise<void> {
+  if (!await getOAuthAppByClientId(clientId)) {
+    throw new ActionError("NOT_FOUND", "OAuth app not found");
+  }
+
+  await getOAuthHelpers().deleteClient(clientId);
+  await deleteOAuthAppRow(clientId);
 }
