@@ -171,6 +171,17 @@ export function looksLikeApiKey(token: string): boolean {
   return checksum === checksumFor(body);
 }
 
+/** Whether a query string names or holds an API key, also after a word such as `Bearer`. */
+export function queryHoldsApiKey(searchParams: URLSearchParams): boolean {
+  for (const [name, value] of searchParams) {
+    if ([name, value].some((part) => part.split(/\s+/).some(looksLikeApiKey))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // Display form for a key whose secret is long gone: `saas_live_…a1b2`.
 export function formatApiKeyHint({ keyPrefix, last4 }: { keyPrefix: string; last4: string }): string {
   return `${keyPrefix}…${last4}`;

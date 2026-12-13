@@ -167,10 +167,10 @@ pnpm run test:e2e
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm dev` | Start the Vinext development server |
+| `pnpm dev` | Start the Vinext development server. It also runs the Cron Triggers of `wrangler.jsonc` on their schedule |
 | `pnpm build` | Build the app with Vinext and Vite |
 | `pnpm start` | Start the local Vinext production server |
-| `pnpm preview` | Build, then preview the Worker locally with Wrangler |
+| `pnpm preview` | Build, then preview the Worker locally with Wrangler. It also runs the Cron Triggers on their schedule |
 | `pnpm run test:unit` | Run co-located Vitest unit tests |
 | `pnpm run test:integration` | Run Cloudflare Workers Vitest integration tests with local D1/KV/Queue bindings |
 | `pnpm run test:e2e` | Run Playwright-driven E2E tests against a clean local Wrangler/D1 preview |

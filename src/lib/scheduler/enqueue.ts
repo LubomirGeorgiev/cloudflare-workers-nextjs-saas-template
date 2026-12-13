@@ -2,19 +2,24 @@ import "server-only";
 
 import { env } from "cloudflare:workers";
 
+import type { AdminAlertCommentEvent } from "@/lib/admin-alerts/alert-comment-rules";
 import {
   CMS_REPURGE_ENTRIES_PER_MESSAGE,
   CMS_REPURGE_PATHNAME_MAX_LENGTH,
   CMS_REPURGE_PATHNAMES_PER_MESSAGE,
   type CmsRepurgeTarget,
   createScheduledQueueMessage,
+  type EmailSendJobPayload,
   SCHEDULED_JOB_TYPES,
+  type ScheduledQueueMessage,
 } from "@/lib/scheduler/jobs";
 import { scheduleJob } from "@/lib/scheduler/scheduler";
 import { chunk } from "@/utils/chunk";
 
 // A `sendBatch` call takes at most 256 KB. Three full repurge messages stay below it.
 const CMS_REPURGE_MESSAGES_PER_SEND = 3;
+/** A `sendBatch` call takes at most 100 messages. */
+export const QUEUE_MESSAGES_PER_SEND = 100;
 
 // Refreshing member sessions fans out to D1 + KV work per member — far too slow to run
 // inline in a webhook Stripe expects to ack quickly, or in a user-facing action. Offload
@@ -25,6 +30,67 @@ export async function enqueueTeamSessionsRefresh(teamId: string): Promise<void> 
     payload: { teamId },
     runAt: new Date(),
   }));
+}
+
+/**
+ * One Web Push job for each alert. Not durable: the push sweep in `handleSchedulerCron` sends a
+ * lost job again while the alert is unread and not pushed.
+ */
+export async function enqueueAdminAlertPushes({ alertIds }: { alertIds: readonly string[] }): Promise<void> {
+  const runAt = new Date();
+  // Whole seconds: the job writes it to `admin_alert.pushedAt`, a column of seconds, as its claim.
+  const deliveryVersion = Math.floor(runAt.getTime() / 1000);
+
+  await sendQueueBatches({
+    messages: alertIds.map((alertId) => ({
+      body: createScheduledQueueMessage({
+        type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH,
+        payload: { alertId, deliveryVersion },
+        runAt,
+      }),
+    })),
+  });
+}
+
+/**
+ * The notify job of one comment write. Not durable: a lost job loses only notifications, and the
+ * comment is on the alert page.
+ */
+export async function enqueueAdminAlertCommentNotify({
+  commentId,
+  event,
+  addedMentionIds = [],
+}: {
+  commentId: string;
+  event: AdminAlertCommentEvent;
+  addedMentionIds?: readonly string[];
+}): Promise<void> {
+  const runAt = new Date();
+
+  await env.SCHEDULER_QUEUE.send(createScheduledQueueMessage({
+    type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_COMMENT_NOTIFY,
+    payload: {
+      commentId,
+      event,
+      addedMentionIds: [...addedMentionIds],
+      deliveryVersion: Math.floor(runAt.getTime() / 1000),
+    },
+    runAt,
+  }));
+}
+
+/**
+ * One email job for each email, with no D1 row. A `dedupeKey` makes the email job skip a key that
+ * it already sent. Call it only from `src/utils/email.tsx`.
+ */
+export async function enqueueEmailSends({ emails }: { emails: readonly QueuedEmailSend[] }): Promise<void> {
+  const runAt = new Date();
+
+  await sendQueueBatches({
+    messages: emails.map(({ payload, dedupeKey }) => ({
+      body: createScheduledQueueMessage({ type: SCHEDULED_JOB_TYPES.EMAIL_SEND, payload, runAt, dedupeKey }),
+    })),
+  });
 }
 
 // A ban must never be blocked by a Stripe network call, so a failed cancel is retried here
@@ -94,16 +160,40 @@ export async function enqueueCmsRepurge({
     knownPagePathnames: pathnameParts[index] ?? [],
     ...(index === 0 ? { navigationKeys, scopes } : {}),
   }));
-  const messages = payloads.map((payload) => ({
-    body: createScheduledQueueMessage({
-      type: SCHEDULED_JOB_TYPES.CMS_REPURGE,
-      payload,
-      runAt,
-    }),
-    delaySeconds,
-  }));
 
-  for (const batch of chunk({ items: messages, size: CMS_REPURGE_MESSAGES_PER_SEND })) {
+  await sendQueueBatches({
+    messages: payloads.map((payload) => ({
+      body: createScheduledQueueMessage({
+        type: SCHEDULED_JOB_TYPES.CMS_REPURGE,
+        payload,
+        runAt,
+      }),
+      delaySeconds,
+    })),
+    size: CMS_REPURGE_MESSAGES_PER_SEND,
+  });
+}
+
+// Every batch sender of this module uses this loop, so the cap of one `sendBatch` has one home.
+async function sendQueueBatches({
+  messages,
+  size = QUEUE_MESSAGES_PER_SEND,
+}: {
+  messages: readonly QueueSendRequest[];
+  size?: number;
+}): Promise<void> {
+  for (const batch of chunk({ items: messages, size })) {
     await env.SCHEDULER_QUEUE.sendBatch(batch);
   }
+}
+
+export interface QueuedEmailSend {
+  payload: EmailSendJobPayload;
+  /** Absent: the email job sends with no dedupe. */
+  dedupeKey?: string;
+}
+
+interface QueueSendRequest {
+  body: ScheduledQueueMessage;
+  delaySeconds?: number;
 }

@@ -5,11 +5,17 @@ import { describe, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
+  ADMIN_ALERTS_INGEST_SCOPE,
+  ADMIN_OPERATOR_SCOPE_NAMES,
   ADMIN_SCOPES,
   ADMIN_SCOPE_NAMES,
   clampAdminScopesForConsent,
+  isAdminOperatorScope,
   isAdminScope,
   isGrantedScope,
+  isIngestOnlyScopes,
+  isIngestScope,
+  mixesIngestScope,
   toGrantedScopes,
   type GrantedScope,
 } from "@/lib/api/admin-scopes";
@@ -52,14 +58,24 @@ describe("catalog separation", () => {
 });
 
 describe("OAuth grants an internal scope only under both conditions", () => {
-  test("a live admin consenting to a verified client gets them", () => {
+  test("a live admin consenting to a verified client gets the operator scopes", () => {
     expect(
       clampAdminScopesForConsent({
         requestedScopes: [...ADMIN_SCOPE_NAMES, "teams:read"],
         isVerified: true,
         isAdmin: true,
       }),
-    ).toEqual(ADMIN_SCOPE_NAMES);
+    ).toEqual(ADMIN_OPERATOR_SCOPE_NAMES);
+  });
+
+  test("the ingest scope never comes from OAuth consent", () => {
+    expect(
+      clampAdminScopesForConsent({
+        requestedScopes: [ADMIN_ALERTS_INGEST_SCOPE],
+        isVerified: true,
+        isAdmin: true,
+      }),
+    ).toEqual([]);
   });
 
   test("an unverified client gets none, however senior the user", () => {
@@ -110,6 +126,40 @@ describe("the public consent clamp still cannot reach the internal catalog", () 
         }),
       ).toEqual(["teams:read"]);
     }
+  });
+});
+
+// A machine key sends alerts and pings only. With a second scope, a leaked key could also read.
+describe("the ingest scope stands alone", () => {
+  test("it is an internal scope, but not an operator scope", () => {
+    expect(isAdminScope(ADMIN_ALERTS_INGEST_SCOPE)).toBe(true);
+    expect(isAdminOperatorScope(ADMIN_ALERTS_INGEST_SCOPE)).toBe(false);
+    expect(ADMIN_SCOPE_NAMES.filter(isIngestScope)).toEqual([ADMIN_ALERTS_INGEST_SCOPE]);
+    expect(ADMIN_OPERATOR_SCOPE_NAMES).not.toContain(ADMIN_ALERTS_INGEST_SCOPE);
+    expect(ADMIN_OPERATOR_SCOPE_NAMES).toEqual(
+      ADMIN_SCOPE_NAMES.filter((scope) => scope !== ADMIN_ALERTS_INGEST_SCOPE),
+    );
+  });
+
+  test("mixesIngestScope refuses the ingest scope with any other scope", () => {
+    for (const other of [...ADMIN_OPERATOR_SCOPE_NAMES, API_SCOPE_NAMES[0], "not-a-scope"]) {
+      expect(mixesIngestScope([ADMIN_ALERTS_INGEST_SCOPE, other])).toBe(true);
+      expect(mixesIngestScope([other, ADMIN_ALERTS_INGEST_SCOPE])).toBe(true);
+    }
+  });
+
+  test("mixesIngestScope accepts the ingest scope alone, and any set without it", () => {
+    expect(mixesIngestScope([ADMIN_ALERTS_INGEST_SCOPE])).toBe(false);
+    expect(mixesIngestScope([ADMIN_ALERTS_INGEST_SCOPE, ADMIN_ALERTS_INGEST_SCOPE])).toBe(false);
+    expect(mixesIngestScope(ADMIN_OPERATOR_SCOPE_NAMES)).toBe(false);
+    expect(mixesIngestScope([])).toBe(false);
+  });
+
+  test("isIngestOnlyScopes accepts only a set that holds the ingest scope and nothing else", () => {
+    expect(isIngestOnlyScopes([ADMIN_ALERTS_INGEST_SCOPE])).toBe(true);
+    expect(isIngestOnlyScopes([])).toBe(false);
+    expect(isIngestOnlyScopes(ADMIN_OPERATOR_SCOPE_NAMES)).toBe(false);
+    expect(isIngestOnlyScopes([ADMIN_ALERTS_INGEST_SCOPE, ...ADMIN_OPERATOR_SCOPE_NAMES])).toBe(false);
   });
 });
 

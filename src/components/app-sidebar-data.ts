@@ -28,13 +28,13 @@ export type NavItem = {
   titleKey?: SidebarNavKey;
   url: Route;
   icon?: ComponentType;
+  // Rendered beside the label, e.g. an unread count. A parent shows it only while it is closed.
+  badge?: ReactNode;
 }
 
 export type NavMainItem = NavItem & {
   isActive?: boolean;
   items?: NavItem[];
-  // Rendered beside a link without sub-items, e.g. an unread count.
-  badge?: ReactNode;
 }
 
 type AppSidebarData = {

@@ -29,7 +29,9 @@ vi.mock("@/lib/api-keys/delete-api-keys", () => ({ deleteApiKeysByIds: deleteApi
 vi.mock("@/utils/auth", () => ({ requireAdmin: async () => undefined }));
 
 const { API_KEY_PREFIX_ADMIN } = await import("@/constants");
-const { ADMIN_SCOPE_NAMES } = await import("@/lib/api/admin-scopes");
+const { ADMIN_ALERTS_INGEST_SCOPE, ADMIN_OPERATOR_SCOPE_NAMES, ADMIN_SCOPE_NAMES } = await import(
+  "@/lib/api/admin-scopes"
+);
 const { API_SCOPE_NAMES } = await import("@/lib/api/scopes");
 const { createAdminApiKey, revokeInternalApiKeysForUser } = await import("@/lib/admin/admin-api-keys");
 
@@ -85,6 +87,31 @@ describe("createAdminApiKey", () => {
     ).rejects.toThrow();
 
     expect(issueApiKeyMock).not.toHaveBeenCalled();
+  });
+
+  test("refuses the ingest scope with any other scope", async () => {
+    await expect(
+      createAdminApiKey({ name: "Backup host", scopes: [ADMIN_ALERTS_INGEST_SCOPE, ADMIN_OPERATOR_SCOPE_NAMES[0]] }),
+    ).rejects.toThrow(ADMIN_ALERTS_INGEST_SCOPE);
+
+    expect(issueApiKeyMock).not.toHaveBeenCalled();
+  });
+
+  test("refuses an ingest key with an expiry", async () => {
+    await expect(
+      createAdminApiKey({ name: "Backup host", scopes: [ADMIN_ALERTS_INGEST_SCOPE], expiresInDays: 30 }),
+    ).rejects.toThrow(ADMIN_ALERTS_INGEST_SCOPE);
+
+    expect(issueApiKeyMock).not.toHaveBeenCalled();
+  });
+
+  test("mints a key with the ingest scope alone", async () => {
+    issueApiKeyMock.mockResolvedValue({ secret: "s", key: {} });
+
+    await createAdminApiKey({ name: "Backup host", scopes: [ADMIN_ALERTS_INGEST_SCOPE] });
+
+    expect(issueApiKeyMock.mock.calls[0]?.[0]?.scopes).toEqual([ADMIN_ALERTS_INGEST_SCOPE]);
+    expect(issueApiKeyMock.mock.calls[0]?.[0]?.expiresAt).toBeNull();
   });
 });
 

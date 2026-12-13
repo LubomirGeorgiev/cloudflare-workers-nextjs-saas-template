@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { adminAlertRoutes } from "@/api/admin/routes/alerts";
 import { adminBlockedEmailRoutes } from "@/api/admin/routes/blocked-emails";
 import { adminCmsRoutes } from "@/api/admin/routes/cms";
+import { adminIngestRoutes } from "@/api/admin/routes/ingest";
 import { adminOAuthAppRoutes } from "@/api/admin/routes/oauth-apps";
 import { adminSystemRoutes } from "@/api/admin/routes/system";
 import { adminTeamRoutes } from "@/api/admin/routes/teams";
@@ -46,6 +47,7 @@ function createAdminApiApp(): ApiApp {
   app.route("/", adminCmsRoutes);
   app.route("/", adminSystemRoutes);
   app.route("/", adminAlertRoutes);
+  app.route("/", adminIngestRoutes);
 
   registerCustomAdminRoutes(app);
 

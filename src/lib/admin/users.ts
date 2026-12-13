@@ -8,6 +8,7 @@ import { userTable } from "@/db/schema";
 import { ActionError } from "@/lib/action-error";
 import { isBanned } from "@/lib/account/ban";
 import { revokeInternalApiKeysForUser } from "@/lib/admin/admin-api-keys";
+import { adminNotificationCleanupStatements } from "@/lib/push/admin-notification-cleanup";
 import { updateAllSessionsOfUser } from "@/utils/kv-session";
 
 // User administration for the admin panel and the internal REST and MCP surface. These functions do
@@ -257,11 +258,16 @@ export async function setUserRole({
     }
   }
 
-  const updated = await db
+  const updateRole = db
     .update(userTable)
     .set({ role })
     .where(eq(userTable.id, userId))
     .returning({ id: userTable.id });
+  // A demotion removes the push devices and the email choice in the same batch, so a former
+  // admin never gets one more alert.
+  const updated = role === ROLES_ENUM.ADMIN
+    ? await updateRole
+    : (await db.batch([updateRole, ...adminNotificationCleanupStatements({ db, userId })]))[0];
 
   if (updated.length === 0) {
     throw new ActionError("NOT_FOUND", "User not found");

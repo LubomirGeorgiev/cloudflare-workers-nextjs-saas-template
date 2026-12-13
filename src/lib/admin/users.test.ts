@@ -12,6 +12,8 @@ const {
   updateAllSessionsOfUserMock,
 } = vi.hoisted(() => ({
   dbMock: {
+    batch: vi.fn(),
+    delete: vi.fn(),
     select: vi.fn(),
     update: vi.fn(),
     query: { userTable: { findMany: vi.fn(), findFirst: vi.fn() } },
@@ -78,6 +80,8 @@ beforeEach(() => {
   dbMock.update.mockImplementation(() => ({
     set: () => ({ where: () => ({ returning: async () => [{ id: USER_ID }] }) }),
   }));
+  dbMock.delete.mockImplementation((table: unknown) => ({ where: () => ({ table }) }));
+  dbMock.batch.mockImplementation(async ([updateRole]: unknown[]) => [await updateRole]);
   dbMock.query.userTable.findMany.mockResolvedValue([]);
   dbMock.query.userTable.findFirst.mockResolvedValue(summaryRow(ROLES_ENUM.USER));
   revokeInternalApiKeysForUserMock.mockResolvedValue(0);
@@ -91,6 +95,19 @@ test("demotion revokes both credential kinds and then refreshes sessions", async
   expect(revokeInternalApiKeysForUserMock).toHaveBeenCalledWith(USER_ID);
   expect(revokeInternalOAuthGrantsForUserMock).toHaveBeenCalledWith(USER_ID);
   expect(updateAllSessionsOfUserMock).toHaveBeenCalledWith(USER_ID);
+});
+
+test("demotion deletes the push devices and the email choice in the role write batch", async () => {
+  const { adminNotificationPreferenceTable, pushSubscriptionTable } = await import("@/db/schema");
+
+  await setUserRole({ userId: USER_ID, role: ROLES_ENUM.USER });
+
+  const statements = dbMock.batch.mock.calls[0]?.[0] ?? [];
+
+  expect(statements.slice(1)).toEqual([
+    { table: pushSubscriptionTable },
+    { table: adminNotificationPreferenceTable },
+  ]);
 });
 
 test("a failed key revocation still refreshes sessions and still revokes the grants", async () => {
@@ -120,6 +137,7 @@ test("promotion revokes nothing but still refreshes sessions", async () => {
 
   expect(revokeInternalApiKeysForUserMock).not.toHaveBeenCalled();
   expect(revokeInternalOAuthGrantsForUserMock).not.toHaveBeenCalled();
+  expect(dbMock.batch).not.toHaveBeenCalled();
   expect(updateAllSessionsOfUserMock).toHaveBeenCalledWith(USER_ID);
 });
 

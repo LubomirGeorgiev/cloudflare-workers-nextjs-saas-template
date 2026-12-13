@@ -31,7 +31,7 @@ import {
 } from "@/constants";
 import { getDB } from "@/db";
 import { apiKeyTable, userTable } from "@/db/schema";
-import { ADMIN_SCOPE_NAMES } from "@/lib/api/admin-scopes";
+import { ADMIN_OPERATOR_SCOPE_NAMES } from "@/lib/api/admin-scopes";
 import { deriveMcpTools } from "@/mcp/derive-tools";
 import { generateApiKey } from "@/utils/api-key-format";
 
@@ -100,7 +100,7 @@ async function seedAdminKey(): Promise<string> {
     keyHash: generated.hash,
     keyPrefix: generated.prefix,
     last4: generated.last4,
-    scopes: [...ADMIN_SCOPE_NAMES],
+    scopes: [...ADMIN_OPERATOR_SCOPE_NAMES],
   });
 
   return generated.secret;

@@ -9,6 +9,7 @@ import {
   formatApiKeyHint,
   generateApiKey,
   looksLikeApiKey,
+  queryHoldsApiKey,
 } from "@/utils/api-key-format";
 
 // Prefixes are template-rebrandable, so every assertion derives from the constants rather than
@@ -187,5 +188,20 @@ describe("a prefix that extends another still validates", () => {
 
     expect(looksLikeApiKey(secret.slice(0, -1))).toBe(false);
     expect(looksLikeApiKey(API_KEY_PREFIX_ADMIN)).toBe(false);
+  });
+});
+
+describe("queryHoldsApiKey", () => {
+  test("finds a key as a value, as a name, and after a word such as Bearer", async () => {
+    const { secret } = await generateApiKey({ prefix: API_KEY_PREFIX_ADMIN });
+
+    expect(queryHoldsApiKey(new URLSearchParams({ key: secret }))).toBe(true);
+    expect(queryHoldsApiKey(new URLSearchParams({ [secret]: "" }))).toBe(true);
+    expect(queryHoldsApiKey(new URLSearchParams({ authorization: `Bearer ${secret}` }))).toBe(true);
+  });
+
+  test("passes a query with no key, and a value that only has a key prefix", () => {
+    expect(queryHoldsApiKey(new URLSearchParams())).toBe(false);
+    expect(queryHoldsApiKey(new URLSearchParams({ status: "ok", note: `${API_KEY_PREFIX_LIVE}short` }))).toBe(false);
   });
 });

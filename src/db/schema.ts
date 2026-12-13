@@ -18,7 +18,18 @@ import type { ScheduledJobPayload, ScheduledJobType } from "@/lib/scheduler/jobs
 import type { CollectionsUnion } from "../../cms.config";
 import { createRandomId } from "@/utils/random-token";
 import type { BlockedEmailKind } from "@/utils/email-pattern";
-import { BAN_REASON_MAX_LENGTH, BLOCKED_EMAIL_REASON_MAX_LENGTH } from "@/constants";
+import {
+  BAN_REASON_MAX_LENGTH,
+  BLOCKED_EMAIL_REASON_MAX_LENGTH,
+  HEARTBEAT_NAME_MAX_LENGTH,
+  PUSH_AUTH_MAX_LENGTH,
+  ADMIN_ALERT_COMMENT_BODY_MAX_LENGTH,
+  PUSH_DEVICE_NAME_MAX_LENGTH,
+  PUSH_ENDPOINT_MAX_LENGTH,
+  PUSH_P256DH_MAX_LENGTH,
+} from "@/constants";
+import type { PushChannel, PushSeverityLevel } from "@/lib/push/push-rules";
+import type { HeartbeatPingStatus } from "@/lib/heartbeats/heartbeat-rules";
 import type {
   AdminAlertDetails,
   AdminAlertKind,
@@ -170,12 +181,133 @@ export const adminAlertTable = sqliteTable("admin_alert", {
   readByUserId: text({ length: 255 }),
   // Numbers and short codes only, never user content or error text.
   details: text({ mode: "json" }).$type<AdminAlertDetails>(),
+  // Null = this occurrence still needs a Web Push. A repeat that reopens a read alert sets it back
+  // to null (src/lib/admin-alerts/record-admin-alert.ts).
+  pushedAt: integer({ mode: "timestamp" }),
 }, (table) => ([
   uniqueIndex("admin_alert_dedupe_key_unique").on(table.dedupeKey),
   // The list order: unread first, then newest `lastSeenAt`. The retention sweep uses them too.
   index("admin_alert_read_at_last_seen_at_idx").on(table.readAt, table.lastSeenAt),
   index("admin_alert_severity_read_at_last_seen_at_idx").on(table.severity, table.readAt, table.lastSeenAt),
   index("admin_alert_team_id_idx").on(table.teamId),
+]));
+
+// One comment of one admin on one alert (src/lib/admin-alerts/alert-comments.ts). A mention is a
+// token of a user id in `body` (src/lib/admin-alerts/alert-mentions.ts).
+export const adminAlertCommentTable = sqliteTable("admin_alert_comment", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(() => `aac_${createRandomId()}`).notNull(),
+  // Plain text, not an FK: the alert purge deletes the comments in the same D1 batch as the alert.
+  alertId: text({ length: 255 }).notNull(),
+  // The author.
+  userId: text().notNull().references(() => userTable.id),
+  body: text({ length: ADMIN_ALERT_COMMENT_BODY_MAX_LENGTH }).notNull(),
+  // The user ids of the mention tokens in `body`, without repeats.
+  mentionedUserIds: text({ mode: "json" }).$type<string[]>().notNull(),
+  // Null = the author did not edit the comment.
+  editedAt: integer({ mode: "timestamp" }),
+}, (table) => ([
+  index("admin_alert_comment_alert_id_created_at_idx").on(table.alertId, table.createdAt),
+]));
+
+// One Web Push subscription: one browser on one device. `channel` says which service worker made
+// it, so a feature reads and deletes only its own devices. A feature keeps its settings elsewhere.
+export const pushSubscriptionTable = sqliteTable("push_subscription", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(() => `psub_${createRandomId()}`).notNull(),
+  userId: text().notNull().references(() => userTable.id),
+  // Plain text, not an enum: a SQLite CHECK constraint would force a table rebuild to extend the set.
+  channel: text({ length: 20 }).$type<PushChannel>().notNull(),
+  endpoint: text({ length: PUSH_ENDPOINT_MAX_LENGTH }).notNull(),
+  p256dh: text({ length: PUSH_P256DH_MAX_LENGTH }).notNull(),
+  auth: text({ length: PUSH_AUTH_MAX_LENGTH }).notNull(),
+  deviceName: text({ length: PUSH_DEVICE_NAME_MAX_LENGTH }).notNull(),
+  lastSuccessAt: integer({ mode: "timestamp" }),
+  lastFailureAt: integer({ mode: "timestamp" }),
+  consecutiveFailures: integer().notNull(),
+}, (table) => ([
+  uniqueIndex("push_subscription_endpoint_unique").on(table.endpoint),
+  index("push_subscription_user_id_channel_idx").on(table.userId, table.channel),
+]));
+
+// The admin alert settings of one `admin` push device. They filter which alerts it gets
+// (`shouldPushToDevice` in src/lib/push/push-rules.ts).
+export const adminPushDeviceSettingTable = sqliteTable("admin_push_device_setting", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(() => `apds_${createRandomId()}`).notNull(),
+  pushSubscriptionId: text().notNull().references(() => pushSubscriptionTable.id, { onDelete: "cascade" }),
+  // The owner when the settings were made. A device that moves to another admin starts again.
+  userId: text().notNull().references(() => userTable.id),
+  // Plain text, not an enum: a SQLite CHECK constraint would force a table rebuild to extend the set.
+  severityLevel: text({ length: 20 }).$type<PushSeverityLevel>().notNull(),
+  internalEnabled: integer({ mode: "boolean" }).notNull(),
+  externalEnabled: integer({ mode: "boolean" }).notNull(),
+  // The disabled kinds, not the enabled ones, so a new kind is on by default.
+  disabledKinds: text({ mode: "json" }).$type<string[]>().notNull(),
+  // Null = on. The comments and mentions of other admins (`shouldPushCommentToDevice`).
+  commentsEnabled: integer({ mode: "boolean" }),
+}, (table) => ([
+  uniqueIndex("admin_push_device_setting_push_subscription_id_unique").on(table.pushSubscriptionId),
+]));
+
+// The notification choices of one admin that are not per device. No row = email off.
+export const adminNotificationPreferenceTable = sqliteTable("admin_notification_preference", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(() => `anp_${createRandomId()}`).notNull(),
+  userId: text().notNull().references(() => userTable.id),
+  // An email for each pushed error alert.
+  emailErrorsEnabled: integer({ mode: "boolean" }).notNull(),
+  // Null = off. An email for each comment that mentions this admin or follows their comment.
+  emailCommentsEnabled: integer({ mode: "boolean" }),
+}, (table) => ([
+  uniqueIndex("admin_notification_preference_user_id_unique").on(table.userId),
+]));
+
+// Also called by the guarded INSERT ... SELECT in `createHeartbeatCheck`, which skips schema defaults.
+export function createHeartbeatCheckId(): string {
+  return `hbc_${createRandomId()}`;
+}
+
+// A job that must ping in time. The cron records `heartbeat_missed` when it does not
+// (src/lib/heartbeats/heartbeat-rules.ts).
+export const heartbeatCheckTable = sqliteTable("heartbeat_check", {
+  ...commonColumns,
+  // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
+  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
+  id: text().primaryKey().$defaultFn(createHeartbeatCheckId).notNull(),
+  // The slug in the ping URL.
+  name: text({ length: HEARTBEAT_NAME_MAX_LENGTH }).notNull(),
+  intervalSeconds: integer().notNull(),
+  graceSeconds: integer().notNull(),
+  // The one ingest key that may ping. Plain text, not an FK: a deleted key must not block a write.
+  // A check whose key is gone cannot be pinged.
+  apiKeyId: text({ length: 255 }).notNull(),
+  lastPingAt: integer({ mode: "timestamp" }),
+  lastStatus: text({ length: 20 }).$type<HeartbeatPingStatus>(),
+  lastExitCode: integer(),
+  // Null = not in the missed state.
+  missedAt: integer({ mode: "timestamp" }),
+  // Null = not in the failed state. The start of the incident that a later `ok` ping recovers.
+  failedAt: integer({ mode: "timestamp" }),
+  // Null = active.
+  pausedAt: integer({ mode: "timestamp" }),
+  // The last resume. The clock restarts here, so a resumed check is not missed at once.
+  resumedAt: integer({ mode: "timestamp" }),
+}, (table) => ([
+  uniqueIndex("heartbeat_check_name_unique").on(table.name),
 ]));
 
 export const passKeyCredentialTable = sqliteTable("passkey_credential", {
@@ -633,7 +765,10 @@ export const cmsEntryTagTable = sqliteTable("cms_entry_tag", {
 ]));
 
 const relationSchema = {
+  adminAlertCommentTable,
   adminAlertTable,
+  adminNotificationPreferenceTable,
+  adminPushDeviceSettingTable,
   apiKeyTable,
   bannedEmailTable,
   cmsNavigationItemTable,
@@ -644,8 +779,10 @@ const relationSchema = {
   cmsEntryVersionTable,
   cmsMediaTable,
   cmsTagTable,
+  heartbeatCheckTable,
   oauthAppTable,
   passKeyCredentialTable,
+  pushSubscriptionTable,
   scheduledJobTable,
   teamInvitationTable,
   teamMembershipTable,
@@ -657,6 +794,44 @@ const relationSchema = {
 };
 
 export const relations = defineRelations(relationSchema, (r) => ({
+  adminAlertCommentTable: {
+    user: r.one.userTable({
+      from: r.adminAlertCommentTable.userId,
+      to: r.userTable.id,
+      optional: false,
+    }),
+  },
+  pushSubscriptionTable: {
+    user: r.one.userTable({
+      from: r.pushSubscriptionTable.userId,
+      to: r.userTable.id,
+      optional: false,
+    }),
+    // One row at most: admin_push_device_setting_push_subscription_id_unique makes this a 1:0..1 edge.
+    adminSettings: r.one.adminPushDeviceSettingTable({
+      from: r.pushSubscriptionTable.id,
+      to: r.adminPushDeviceSettingTable.pushSubscriptionId,
+    }),
+  },
+  adminNotificationPreferenceTable: {
+    user: r.one.userTable({
+      from: r.adminNotificationPreferenceTable.userId,
+      to: r.userTable.id,
+      optional: false,
+    }),
+  },
+  adminPushDeviceSettingTable: {
+    pushSubscription: r.one.pushSubscriptionTable({
+      from: r.adminPushDeviceSettingTable.pushSubscriptionId,
+      to: r.pushSubscriptionTable.id,
+      optional: false,
+    }),
+    user: r.one.userTable({
+      from: r.adminPushDeviceSettingTable.userId,
+      to: r.userTable.id,
+      optional: false,
+    }),
+  },
   apiKeyTable: {
     user: r.one.userTable({
       from: r.apiKeyTable.userId,
@@ -874,6 +1049,23 @@ export const relations = defineRelations(relationSchema, (r) => ({
       from: r.userTable.id,
       to: r.apiKeyTable.userId,
     }),
+    pushSubscriptions: r.many.pushSubscriptionTable({
+      from: r.userTable.id,
+      to: r.pushSubscriptionTable.userId,
+    }),
+    adminPushDeviceSettings: r.many.adminPushDeviceSettingTable({
+      from: r.userTable.id,
+      to: r.adminPushDeviceSettingTable.userId,
+    }),
+    adminAlertComments: r.many.adminAlertCommentTable({
+      from: r.userTable.id,
+      to: r.adminAlertCommentTable.userId,
+    }),
+    // One row at most: admin_notification_preference_user_id_unique makes this a 1:0..1 edge.
+    adminNotificationPreference: r.one.adminNotificationPreferenceTable({
+      from: r.userTable.id,
+      to: r.adminNotificationPreferenceTable.userId,
+    }),
     passkeys: r.many.passKeyCredentialTable({
       from: r.userTable.id,
       to: r.passKeyCredentialTable.userId,
@@ -982,3 +1174,13 @@ export type UserBanEvent = InferSelectModel<typeof userBanEventTable>;
 export type BannedEmail = InferSelectModel<typeof bannedEmailTable>;
 // oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
 export type AdminAlert = InferSelectModel<typeof adminAlertTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type AdminAlertComment = InferSelectModel<typeof adminAlertCommentTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type PushSubscription = InferSelectModel<typeof pushSubscriptionTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type AdminPushDeviceSetting = InferSelectModel<typeof adminPushDeviceSettingTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type AdminNotificationPreference = InferSelectModel<typeof adminNotificationPreferenceTable>;
+// oxlint-disable-next-line project/no-unused-module-exports -- Drizzle schema model types are exported as app/tooling contracts.
+export type HeartbeatCheck = InferSelectModel<typeof heartbeatCheckTable>;

@@ -9,11 +9,14 @@ import type { RecordAdminAlertParams } from "@/lib/admin-alerts/record-admin-ale
 export function mockRecordAdminAlertModule(recordAdminAlert: (params: RecordAdminAlertParams) => Promise<boolean>) {
   return {
     STORE_FAILED_MESSAGE: "Admin alert store failed",
+    RECORD_ADMIN_ALERT_RESULTS: { STORED: "stored", REFUSED: "refused" },
     recordAdminAlert,
     recordAdminAlertOrThrow: vi.fn(async (params: RecordAdminAlertParams) => {
       if (!(await recordAdminAlert(params))) {
         throw new Error("Admin alert store failed");
       }
+
+      return "stored";
     }),
     recordAdminAlertInBackground: vi.fn((params: RecordAdminAlertParams) => {
       void recordAdminAlert(params);

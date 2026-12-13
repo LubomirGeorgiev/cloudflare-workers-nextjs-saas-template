@@ -299,12 +299,13 @@ function ConsentPermissions({
   const t = useTranslations("Client.OAuth");
   const readScopes = grantedScopes.filter((scope) => !isWriteScope(scope));
   const writeScopes = grantedScopes.filter(isWriteScope);
-  const { unverifiedPublic, unverifiedAdmin, adminOnly, unknown } = droppedScopeGroups;
+  const { unverifiedPublic, unverifiedAdmin, adminOnly, apiKeyOnly, unknown } = droppedScopeGroups;
   // Only the first line advises an API key, because `createApiKey` refuses internal scopes.
   const droppedScopeLines = [
     unverifiedPublic.length > 0 ? t("clampedScopes", { scopes: unverifiedPublic.join(", ") }) : null,
     unverifiedAdmin.length > 0 ? t("clampedAdminScopesUnverified", { scopes: unverifiedAdmin.join(", ") }) : null,
     adminOnly.length > 0 ? t("clampedAdminScopes", { scopes: adminOnly.join(", ") }) : null,
+    apiKeyOnly.length > 0 ? t("clampedApiKeyOnlyScopes", { scopes: apiKeyOnly.join(", ") }) : null,
     unknown.length > 0 ? t("clampedUnknownScopes", { scopes: unknown.join(", ") }) : null,
   ].filter((line) => line !== null);
 

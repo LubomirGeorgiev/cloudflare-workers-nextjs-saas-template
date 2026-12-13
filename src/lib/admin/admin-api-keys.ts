@@ -11,7 +11,7 @@ import {
 } from "@/lib/api-keys/api-keys";
 import { deleteApiKeysByIds } from "@/lib/api-keys/delete-api-keys";
 import { ActionError } from "@/lib/action-error";
-import { isAdminScope } from "@/lib/api/admin-scopes";
+import { ADMIN_ALERTS_INGEST_SCOPE, isAdminScope, isIngestScope, mixesIngestScope } from "@/lib/api/admin-scopes";
 import type { CreateAdminApiKeySchema } from "@/schemas/admin-api-key.schema";
 import { requireAdmin } from "@/utils/auth";
 
@@ -34,6 +34,16 @@ export async function createAdminApiKey(input: CreateAdminApiKeySchema) {
 
   if (unknown.length > 0) {
     throw new ActionError("INPUT_PARSE_ERROR", `Not an internal scope: ${unknown.join(", ")}`);
+  }
+
+  if (mixesIngestScope(input.scopes)) {
+    throw new ActionError("INPUT_PARSE_ERROR", `${ADMIN_ALERTS_INGEST_SCOPE} must be the only scope of its key`);
+  }
+
+  // An expired machine key makes every check of that machine miss at the same time. Staff rotate
+  // ingest keys by hand instead.
+  if (input.scopes.some(isIngestScope) && input.expiresInDays !== undefined) {
+    throw new ActionError("INPUT_PARSE_ERROR", `A key with ${ADMIN_ALERTS_INGEST_SCOPE} must never expire`);
   }
 
   return issueApiKey({

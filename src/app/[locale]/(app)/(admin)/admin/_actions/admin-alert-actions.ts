@@ -34,9 +34,9 @@ export const markAdminAlertReadAction = actionClient
 export const markAllAdminAlertsReadAction = actionClient
   .metadata({ actionName: "markAllAdminAlertsReadAction" })
   .inputSchema(markAllAdminAlertsReadSchema)
-  .action(async ({ parsedInput: input }) => {
+  .action(async ({ parsedInput: { severity, ...filter } }) => {
     const session = await requireAdmin();
-    const count = await markAllAdminAlertsRead({ userId: session.userId, target: input.severity });
+    const count = await markAllAdminAlertsRead({ ...filter, target: severity, userId: session.userId });
 
     revalidatePath(ADMIN_ALERTS_PATH);
 

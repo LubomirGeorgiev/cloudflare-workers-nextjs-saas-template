@@ -18,6 +18,7 @@ export const ADMIN_API_TAGS = {
   cms: "CMS",
   system: "System",
   alerts: "Alerts",
+  ingest: "Alert ingest",
 } as const;
 
 export function securityForAdminScope(scope: AdminScope): OpenAPIV3_1.SecurityRequirementObject[] {

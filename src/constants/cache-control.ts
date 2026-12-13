@@ -55,6 +55,10 @@ export const CMS_IMAGE_CACHE_CONTROL =
 // The media delete warning states the window from this.
 export const CMS_IMAGE_EDGE_TTL_DAYS = Math.round(CMS_IMAGE_EDGE_TTL_SECONDS / 86_400);
 
+// The admin web app manifest: the browser checks it again on each use, and the edge does not store
+// it. The same policy that Workers Static Assets give the files in public/.
+export const ADMIN_WEB_MANIFEST_CACHE_CONTROL = "public, max-age=0, must-revalidate";
+
 // The internal document is answered per credential, so no cache may keep a copy a later request
 // could be served without being authorized again — not a shared one, not the browser's.
 export const INTERNAL_API_DOCUMENT_CACHE_CONTROL = "no-store";

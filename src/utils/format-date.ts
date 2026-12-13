@@ -33,6 +33,27 @@ export function formatDateTime(date: string | Date | number, locale: Locale): st
   });
 }
 
+/** A date and time with the zone name. No `timeZone` means the zone of the runtime, e.g. the browser. */
+export function formatZonedDateTime({
+  date,
+  locale,
+  timeZone,
+}: {
+  date: string | Date | number;
+  locale: Locale;
+  timeZone?: string;
+}): string {
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+    timeZone,
+  }).format(new Date(date));
+}
+
 // The long form that a legal notice states: a full month name, the time, and the time zone name.
 // Components, not `dateStyle`: Intl refuses `timeZoneName` next to a date or time style.
 export function formatLongDateTime({ date, locale }: { date: string | Date; locale: Locale }): string {

@@ -17,8 +17,9 @@ import {
 } from "@/lib/sso/google-sso";
 import { getDB } from "@/db";
 import { eq } from "drizzle-orm";
-import { passKeyCredentialTable, userTable } from "@/db/schema";
+import { passKeyCredentialTable, pushSubscriptionTable, userTable } from "@/db/schema";
 import { userByEmailWhere } from "@/lib/auth/user-email";
+import { adminNotificationCleanupStatements } from "@/lib/push/admin-notification-cleanup";
 import { normalizeEmail } from "@/lib/validation";
 import { deleteAllSessionsOfUser } from "@/utils/kv-session";
 import { createAndStoreSession, createSessionUnlessBanned, type SignInSuccess } from "@/utils/auth";
@@ -232,6 +233,9 @@ async function reclaimUnverifiedUser({
       .where(eq(userTable.id, userId))
       .returning(),
     db.delete(passKeyCredentialTable).where(eq(passKeyCredentialTable.userId, userId)),
+    // Push devices of every channel belong to the browsers of the old claimant: none may stay.
+    db.delete(pushSubscriptionTable).where(eq(pushSubscriptionTable.userId, userId)),
+    ...adminNotificationCleanupStatements({ db, userId }),
   ]);
 
   // After the batch: this catches a session written before it. A sign-in or sign-up that writes its

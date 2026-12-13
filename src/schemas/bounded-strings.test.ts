@@ -9,9 +9,11 @@ import {
   updateApiKeyScopesBodySchema,
 } from "@/schemas/api/api-keys.schema";
 import {
+  adminAlertCommentBodySchema,
+  adminAlertCommentParamSchema,
+  adminAlertIdParamSchema,
   adminListAlertsQuerySchema,
   adminMarkAlertReadBodySchema,
-  adminMarkAlertReadParamSchema,
   adminSetTeamLimitOverridesBodySchema,
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,
@@ -26,6 +28,11 @@ import {
   adminUpdateCmsMediaBodySchema,
   adminUpdateCmsTagBodySchema,
 } from "@/schemas/api/admin-cms.schema";
+import {
+  heartbeatPingBodySchema,
+  heartbeatPingParamSchema,
+  ingestAlertBodySchema,
+} from "@/schemas/api/admin-ingest.schema";
 import { createInvitationSchema } from "@/schemas/api/invitations.schema";
 import { sessionIdParamSchema } from "@/schemas/api/me.schema";
 import { updateTeamSchema } from "@/schemas/api/teams.schema";
@@ -51,9 +58,11 @@ const serviceSchemaModules = import.meta.glob("../lib/cms/entry/schemas.ts", {
 // Every other schema an API route validates (`createTeamSchema`, `removeMemberSchema`,
 // `userSettingsSchema`, `createApiKeySchema`, ...) is shared with a form and already covered.
 const apiRequestSchemas: Record<string, unknown> = {
+  adminAlertCommentBodySchema,
+  adminAlertCommentParamSchema,
+  adminAlertIdParamSchema,
   adminListAlertsQuerySchema,
   adminMarkAlertReadBodySchema,
-  adminMarkAlertReadParamSchema,
   adminSetTeamLimitOverridesBodySchema,
   adminSystemCollectionBodySchema,
   adminSystemPurgeConfirmBodySchema,
@@ -66,6 +75,9 @@ const apiRequestSchemas: Record<string, unknown> = {
   adminUpdateCmsMediaBodySchema,
   adminUpdateCmsTagBodySchema,
   apiKeyIdParamSchema,
+  heartbeatPingBodySchema,
+  heartbeatPingParamSchema,
+  ingestAlertBodySchema,
   listApiKeysQuerySchema,
   updateApiKeyScopesBodySchema,
   createInvitationSchema,

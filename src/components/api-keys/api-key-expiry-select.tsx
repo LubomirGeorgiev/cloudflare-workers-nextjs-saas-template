@@ -25,15 +25,18 @@ export function ApiKeyExpirySelect({
   label,
   neverLabel,
   formatDays,
+  disabled = false,
 }: {
   value: number | undefined;
   onChange: (days: number | undefined) => void;
   label: string;
   neverLabel: string;
   formatDays: (days: number) => string;
+  disabled?: boolean;
 }) {
   return (
     <Select
+      disabled={disabled}
       value={value ? String(value) : NO_EXPIRY_VALUE}
       onValueChange={(next) => onChange(next === NO_EXPIRY_VALUE ? undefined : Number(next))}
     >

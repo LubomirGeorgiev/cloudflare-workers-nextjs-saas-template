@@ -1,5 +1,7 @@
 import {
   SCHEDULED_JOB_TYPES,
+  adminAlertCommentNotifyJobPayloadSchema,
+  adminAlertPushJobPayloadSchema,
   billingCancelSubscriptionJobPayloadSchema,
   billingEuWithdrawalResumeJobPayloadSchema,
   cmsPublishEntryJobPayloadSchema,
@@ -10,6 +12,8 @@ import {
 } from "@/lib/scheduler/jobs";
 import { cancelTeamSubscriptionAsAdmin } from "@/lib/admin/team-billing-admin";
 import { resumeWithdrawal } from "@/lib/billing/eu-withdrawal";
+import { processAdminAlertCommentNotifyJob } from "@/lib/push/alert-comment-notify-job";
+import { processAdminAlertPushJob } from "@/lib/push/alert-push-job";
 import { getKnownCmsCollectionSlug, repurgeCmsCaches } from "@/lib/cms/cms-cache-invalidation";
 import { hasCmsCachePurgeFailed } from "@/lib/cms/cms-cache-purge-report";
 import { publishScheduledCmsEntryIfDue } from "@/lib/cms/cms-scheduled-publishing";
@@ -21,8 +25,24 @@ import { v } from "@/lib/validation";
 // this instead, and the ban event itself holds the reason a person wrote.
 const BAN_CANCEL_RETRY_REASON = "Cancelled by staff (retry of a cancellation that failed inline)";
 
-export async function runScheduledJob(message: ScheduledQueueMessage): Promise<void> {
+export async function runScheduledJob(message: ScheduledJobRun): Promise<void> {
   switch (message.type) {
+    case SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH: {
+      const payload = v.parse(adminAlertPushJobPayloadSchema, message.payload);
+
+      await processAdminAlertPushJob({
+        alertId: payload.alertId,
+        deliveryVersion: payload.deliveryVersion,
+        attempts: message.attempts ?? 1,
+      });
+      return;
+    }
+    case SCHEDULED_JOB_TYPES.ADMIN_ALERT_COMMENT_NOTIFY: {
+      const payload = v.parse(adminAlertCommentNotifyJobPayloadSchema, message.payload);
+
+      await processAdminAlertCommentNotifyJob(payload);
+      return;
+    }
     case SCHEDULED_JOB_TYPES.BILLING_CANCEL_SUBSCRIPTION: {
       const payload = v.parse(billingCancelSubscriptionJobPayloadSchema, message.payload);
 
@@ -89,3 +109,6 @@ export async function runScheduledJob(message: ScheduledQueueMessage): Promise<v
 
   throw new Error("Unknown scheduled job type");
 }
+
+/** A queue message and the attempt of this run. A caller outside the queue consumer omits `attempts`. */
+type ScheduledJobRun = ScheduledQueueMessage & { attempts?: number };

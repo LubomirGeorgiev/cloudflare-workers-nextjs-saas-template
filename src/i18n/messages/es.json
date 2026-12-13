@@ -1061,6 +1061,7 @@
       "clampedScopes": "Esta app no recibirá estos permisos porque no está verificada: {scopes}. Si una herramienta de confianza los necesita, crea una clave de API con ellos en Ajustes → API y MCP.",
       "clampedAdminScopesUnverified": "Esta app no recibirá estos permisos porque no está verificada: {scopes}.",
       "clampedAdminScopes": "Esta app no recibirá estos permisos porque solo los administradores pueden concederlos: {scopes}.",
+      "clampedApiKeyOnlyScopes": "Esta app no recibirá estos permisos porque solo una clave de API de administrador puede tenerlos: {scopes}.",
       "clampedUnknownScopes": "Esta app pidió permisos que no existen: {scopes}.",
       "clientIdHostLabel": "Host del ID de cliente",
       "clientIdLabel": "ID de cliente",

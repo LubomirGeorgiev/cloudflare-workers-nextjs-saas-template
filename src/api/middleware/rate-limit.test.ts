@@ -25,7 +25,12 @@ vi.mock("@/utils/rate-limit", () => ({
 const { ActionError } = await import("@/lib/action-error");
 const { PROBLEM_JSON_CONTENT_TYPE } = await import("@/lib/api/errors");
 const { problemJsonErrorHandler } = await import("@/api/middleware/problem-json");
-const { authedRateLimit, chargeAnonRateLimit, enforceAnonRateLimit } = await import("@/api/middleware/rate-limit");
+const {
+  authedRateLimit,
+  chargeAnonRateLimit,
+  credentialRateLimit,
+  enforceAnonRateLimit,
+} = await import("@/api/middleware/rate-limit");
 const { RATE_LIMITS } = await import("@/utils/with-rate-limit");
 
 const CLIENT_IP = "203.0.113.10";
@@ -259,5 +264,27 @@ describe("API rate limit middleware", () => {
       remaining: "0",
       reset: Number(response.headers.get("retry-after")),
     });
+  });
+
+  test("a route bucket after the app-wide one charges the same credential and states its own quota", async () => {
+    const routeBucket = RATE_LIMITS.ADMIN_ALERT_INGEST;
+    allow(routeBucket.limit);
+
+    const app = new Hono<ApiEnv>();
+    app.use("*", async (c, next) => {
+      c.set("principal", principal({ keyId: "key_1" }));
+      return next();
+    });
+    app.use("*", authedRateLimit);
+    app.get("/ingest", credentialRateLimit("ADMIN_ALERT_INGEST"), (c) => c.text("ok"));
+
+    const response = await app.request("/ingest");
+
+    expect(response.status).toBe(200);
+    expect(checkRateLimitMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      key: "key_1",
+      options: expect.objectContaining({ identifier: routeBucket.identifier, limit: routeBucket.limit }),
+    }));
+    expect(readQuotaHeaders(response).limit).toBe(`${routeBucket.limit}, ${routeBucket.limit};w=${routeBucket.windowInSeconds}`);
   });
 });

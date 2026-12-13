@@ -11,6 +11,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -61,7 +62,7 @@ export function NavMain({
                     {item.icon && <item.icon />}
                     <span>{itemLabel}</span>
                 </SidebarMenuButton>
-                {item.badge}
+                {item.badge && <SidebarMenuBadge className="px-0">{item.badge}</SidebarMenuBadge>}
               </SidebarMenuItem>
             )
           }
@@ -78,7 +79,13 @@ export function NavMain({
                   render={<SidebarMenuButton tooltip={itemLabel} />}
                 >
                     {item.icon && <item.icon />}
-                    <span>{itemLabel}</span>
+                    <span className="flex-1 truncate">{itemLabel}</span>
+                    {item.badge && (
+                      // The sub-items show the same badges while the parent is open.
+                      <span className="flex items-center gap-1 group-data-open/collapsible:hidden group-data-[collapsible=icon]:hidden">
+                        {item.badge}
+                      </span>
+                    )}
                     <ChevronRight className="ml-auto transition-transform duration-200 group-data-open/collapsible:rotate-90" />
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -101,7 +108,8 @@ export function NavMain({
                             )
                           }
                         >
-                              <span>{label(subItem)}</span>
+                              <span className="flex-1 truncate">{label(subItem)}</span>
+                              {subItem.badge}
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
                     ))}

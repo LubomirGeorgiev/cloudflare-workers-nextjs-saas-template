@@ -18,7 +18,7 @@ import { EDGE_HTML_ZONE_PURGE_OUTCOME } from "@/constants/edge-html-cache";
 import { MARKDOWN_PAGE_CACHE_PREFIX, VINEXT_CACHE_PREFIX } from "@/constants/kv-prefixes";
 import { getDB } from "@/db";
 import { apiKeyTable, userTable } from "@/db/schema";
-import { ADMIN_SCOPE_NAMES } from "@/lib/api/admin-scopes";
+import { ADMIN_OPERATOR_SCOPE_NAMES } from "@/lib/api/admin-scopes";
 import { deriveMcpTools } from "@/mcp/derive-tools";
 import { generateApiKey } from "@/utils/api-key-format";
 
@@ -114,7 +114,7 @@ async function post({
 }
 
 test("purging the KV page cache deletes both prefixes and reports the count", async () => {
-  const secret = await seedAdminKey([...ADMIN_SCOPE_NAMES]);
+  const secret = await seedAdminKey([...ADMIN_OPERATOR_SCOPE_NAMES]);
   const keys = [
     `${VINEXT_CACHE_PREFIX}:${uid("page")}`,
     `${MARKDOWN_PAGE_CACHE_PREFIX}${uid("md")}`,
@@ -136,7 +136,7 @@ test("purging the KV page cache deletes both prefixes and reports the count", as
 // `caches.default` the Workers test pool provides, so an empty cache reports zero rather than
 // failing. The pathnames it names come from the sitemap and the static public routes.
 test("purging the edge HTML cache reports how many stored pages were deleted", async () => {
-  const secret = await seedAdminKey([...ADMIN_SCOPE_NAMES]);
+  const secret = await seedAdminKey([...ADMIN_OPERATOR_SCOPE_NAMES]);
 
   const { status, body } = await post({ path: purgeEdgeHtmlPath, secret, body: { confirm: true } });
 
@@ -217,7 +217,7 @@ test("an unknown collection is rejected", async () => {
 // refusal itself is the contract: a located precondition, naming the credential, before any call
 // leaves the Worker. It must never degrade to an unexplained 500.
 test("the Cloudflare CDN purge refuses a Worker with no purge credential", async () => {
-  const secret = await seedAdminKey([...ADMIN_SCOPE_NAMES]);
+  const secret = await seedAdminKey([...ADMIN_OPERATOR_SCOPE_NAMES]);
 
   const { status, body } = await post({
     path: purgeCloudflareCdnPath,

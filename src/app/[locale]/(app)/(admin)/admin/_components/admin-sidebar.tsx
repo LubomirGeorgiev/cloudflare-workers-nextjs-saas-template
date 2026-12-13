@@ -2,10 +2,10 @@
 
 import { type ReactNode } from "react"
 import type { Route } from 'next'
-import { Bell, Bug, Building2, CalendarClock, FileText, Image, PanelLeft, Plug, Shield, ShieldOff, Tags, Terminal, Users, Zap } from "lucide-react"
+import { Bell, BellRing, Bug, Building2, CalendarClock, FileText, HeartPulse, Image, PanelLeft, Plug, Shield, ShieldOff, Tags, Terminal, Users, Zap } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
-import { ADMIN_ALERTS_PATH } from "@/constants"
+import { ADMIN_ALERTS_PATH, ADMIN_HEARTBEATS_PATH, ADMIN_NOTIFICATIONS_PATH } from "@/constants"
 import { NavUser } from "@/components/nav-user"
 import { getSidebarBillingUrl, type NavItem, type NavMainItem } from "@/components/app-sidebar-data"
 import { useSessionStore } from "@/state/session"
@@ -54,6 +54,24 @@ const adminNavItems: NavMainItem[] = [
     title: "Alerts",
     url: ADMIN_ALERTS_PATH,
     icon: Bell,
+    isActive: true,
+    items: [
+      {
+        title: "All alerts",
+        url: ADMIN_ALERTS_PATH,
+        icon: Bell,
+      },
+      {
+        title: "Notifications",
+        url: ADMIN_NOTIFICATIONS_PATH,
+        icon: BellRing,
+      },
+      {
+        title: "Heartbeats",
+        url: ADMIN_HEARTBEATS_PATH,
+        icon: HeartPulse,
+      },
+    ],
   },
   {
     title: "Blocked emails",
@@ -116,14 +134,25 @@ export function AdminSidebar({
   serverSession,
   billingEnabled,
   alertsBadge,
+  heartbeatsBadge,
   ...props
 }: AdminSidebarProps) {
   const clientSession = useSessionStore((store) => store.session)
   const session = clientSession ?? serverSession
   // Admin routes have no `[teamSlug]`, so the selected team decides the path.
   const billingUrl = getSidebarBillingUrl({ session, billingEnabled })
+  const subItemBadges: Partial<Record<string, ReactNode>> = {
+    [ADMIN_ALERTS_PATH]: alertsBadge,
+    [ADMIN_HEARTBEATS_PATH]: heartbeatsBadge,
+  }
   const navItems = adminNavItems.map((item) =>
-    item.url === ADMIN_ALERTS_PATH ? { ...item, badge: alertsBadge } : item,
+    item.url === ADMIN_ALERTS_PATH
+      ? {
+          ...item,
+          badge: <>{alertsBadge}{heartbeatsBadge}</>,
+          items: item.items?.map((subItem) => ({ ...subItem, badge: subItemBadges[subItem.url] })),
+        }
+      : item,
   )
 
   return (
@@ -161,6 +190,7 @@ interface AdminSidebarProps extends React.ComponentProps<typeof Sidebar> {
   serverSession: SessionValidationResult;
   // Server-evaluated isBillingEnabled() from @/flags, the same value the app sidebar gets.
   billingEnabled: boolean;
-  // The unread alerts count. The layout streams it in behind its own Suspense.
+  // The unread alerts count and the down heartbeats count. The layout streams each behind its own Suspense.
   alertsBadge: ReactNode;
+  heartbeatsBadge: ReactNode;
 }

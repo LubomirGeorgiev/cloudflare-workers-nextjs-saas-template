@@ -159,6 +159,13 @@ export const RATE_LIMITS = {
     // that made it, so the count is already up to 60s stale everywhere else either way.
     deferWrite: true,
   },
+  // Admin alert ingest and heartbeat pings, keyed by the API key id. A machine in a loop cannot
+  // fill the alert table or the push queue.
+  ADMIN_ALERT_INGEST: {
+    identifier: "admin-alert-ingest",
+    limit: 60,
+    windowInSeconds: Math.floor(ms("1 minute") / 1000),
+  },
   // Charged only when a request fails to authenticate, so credential spraying is bounded
   // by IP without touching legitimate traffic. Not deferred, unlike API_AUTHED:
   // this is the adversarial limit, and it costs a failed request nothing to await.

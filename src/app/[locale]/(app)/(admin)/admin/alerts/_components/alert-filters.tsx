@@ -1,35 +1,31 @@
-import { buttonVariants } from "@/components/ui/button";
-import { ADMIN_ALERTS_PATH } from "@/constants";
-import { Link } from "@/i18n/navigation";
+"use client";
+
+import { Button } from "@/components/ui/button";
 import { ADMIN_ALERT_SEVERITIES, type AdminAlertSeverity } from "@/lib/admin-alerts/alert-kinds";
 import { ADMIN_ALERT_LIST_STATES, type AdminAlertListState } from "@/lib/admin-alerts/alert-rules";
 
-import { serializeAdminAlertSearchParams } from "./alert-search-params";
+import { useAlertListParams } from "./use-alert-list-params";
 
-// Plain links, so a filter change renders on the server. A filter change drops the cursor.
-export function AlertFilters({
-  severity,
-  state,
-}: {
-  severity: AdminAlertSeverity | null;
-  state: AdminAlertListState;
-}) {
+// In the nuqs state of the search box, so a click keeps search text that is still in the debounce.
+export function AlertFilters() {
+  const { params, setFilter } = useAlertListParams();
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
       <FilterGroup
         label="Filter by state"
         options={STATE_OPTIONS.map((option) => ({
           label: option.label,
-          isActive: option.value === state,
-          href: serializeAdminAlertSearchParams(ADMIN_ALERTS_PATH, { severity, state: option.value }),
+          isActive: option.value === params.state,
+          onSelect: () => setFilter({ state: option.value }),
         }))}
       />
       <FilterGroup
         label="Filter by severity"
         options={SEVERITY_OPTIONS.map((option) => ({
           label: option.label,
-          isActive: option.value === severity,
-          href: serializeAdminAlertSearchParams(ADMIN_ALERTS_PATH, { severity: option.value, state }),
+          isActive: option.value === params.severity,
+          onSelect: () => setFilter({ severity: option.value }),
         }))}
       />
     </div>
@@ -38,19 +34,20 @@ export function AlertFilters({
 
 function FilterGroup({ label, options }: { label: string; options: FilterOption[] }) {
   return (
-    <nav aria-label={label} className="inline-flex w-fit gap-1 rounded-md border p-1">
+    <div role="group" aria-label={label} className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-md border p-1">
       {options.map((option) => (
-        <Link
+        <Button
           key={option.label}
-          href={option.href}
-          prefetch={false}
-          aria-current={option.isActive ? "page" : undefined}
-          className={buttonVariants({ variant: option.isActive ? "secondary" : "ghost", size: "sm" })}
+          type="button"
+          variant={option.isActive ? "secondary" : "ghost"}
+          size="sm"
+          aria-pressed={option.isActive}
+          onClick={option.onSelect}
         >
           {option.label}
-        </Link>
+        </Button>
       ))}
-    </nav>
+    </div>
   );
 }
 
@@ -69,5 +66,5 @@ const SEVERITY_OPTIONS: { value: AdminAlertSeverity | null; label: string }[] = 
 interface FilterOption {
   label: string;
   isActive: boolean;
-  href: string;
+  onSelect: () => void;
 }

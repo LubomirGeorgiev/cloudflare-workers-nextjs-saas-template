@@ -7,7 +7,7 @@ import { adminApiDocument } from "@/api/admin/generated-document";
 import { ADMIN_MCP_PATH, SITE_NAME } from "@/constants";
 import { ActionError } from "@/lib/action-error";
 import { assertAnyAdminPrincipal } from "@/lib/admin/admin-principal";
-import { isAdminScope } from "@/lib/api/admin-scopes";
+import { isAdminOperatorScope } from "@/lib/api/admin-scopes";
 import { actionErrorToProblem, toProblemResponse } from "@/lib/api/errors";
 import type { ApiPrincipal } from "@/lib/api/principal";
 import { buildDerivedMcpServer } from "@/mcp/derived-server";
@@ -20,7 +20,7 @@ import { requireMcpPrincipal, resolveMcpPrincipal } from "@/mcp/principal";
 
 const MISSING_CREDENTIAL = "The admin MCP endpoint needs an authenticated credential.";
 
-/** Every internal operation has an `admin:*` scope. Drop a tool with no scope or another scope. */
+/** Drop a tool with no scope, a public scope, or the ingest scope, which works over REST only. */
 function isReachable({
   descriptor,
   principal,
@@ -28,7 +28,7 @@ function isReachable({
   descriptor: McpToolDescriptor;
   principal: ApiPrincipal;
 }): boolean {
-  if (!descriptor.scope || !isAdminScope(descriptor.scope)) {
+  if (!descriptor.scope || !isAdminOperatorScope(descriptor.scope)) {
     return false;
   }
 

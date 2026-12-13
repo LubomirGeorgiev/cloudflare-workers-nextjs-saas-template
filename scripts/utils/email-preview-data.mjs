@@ -43,4 +43,13 @@ export const PREVIEW_DATA = {
     withdrawnAt: "2026-03-04T15:45:00.000Z",
     refund: { kind: "prorated", amount: 2580, currency: "eur" },
   },
+  ADMIN_ALERT: {
+    alertId: "aal_preview",
+    title: "Heartbeat missed",
+    summary: "Error · Heartbeat missed · nightly-backup",
+  },
+  ADMIN_ALERT_COMMENT: {
+    alertId: "aal_preview",
+    summary: "Ana Müller mentioned you on Heartbeat missed",
+  },
 };

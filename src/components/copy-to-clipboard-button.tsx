@@ -6,29 +6,34 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// Icon-only copy affordance for snippets, endpoint URLs, and other one-value blocks. The label is
-// only ever an accessible name, so callers pass copy already translated in their own namespace.
+// Copy affordance for snippets, endpoint URLs, and other one-value blocks. The label is the
+// accessible name, and also visible text with `showLabel`, so callers pass copy already translated.
 export function CopyToClipboardButton({
   value,
   label,
+  showLabel = false,
   className,
 }: {
   value: string;
   label: string;
+  showLabel?: boolean;
   className?: string;
 }) {
   const { copy, hasCopied } = useCopyToClipboard();
+  const Icon = hasCopied ? Check : Copy;
 
   return (
     <Button
       type="button"
       size="sm"
-      variant="ghost"
+      variant={showLabel ? "outline" : "ghost"}
       onClick={() => copy(value)}
       aria-label={label}
-      className={cn("shrink-0 text-muted-foreground hover:text-foreground", className)}
+      title={label}
+      className={cn("shrink-0", !showLabel && "text-muted-foreground hover:text-foreground", className)}
     >
-      {hasCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      <Icon aria-hidden className="h-3.5 w-3.5" />
+      {showLabel ? label : null}
     </Button>
   );
 }

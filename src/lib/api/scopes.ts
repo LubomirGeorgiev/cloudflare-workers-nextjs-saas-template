@@ -142,3 +142,17 @@ export function clampScopesForClient({
     isApiScope(scope) && allowed.includes(scope),
   );
 }
+
+/**
+ * True when the set holds the exclusive scope together with any other scope. The key dialog and
+ * `mixesIngestScope` in ./admin-scopes.ts share this one rule.
+ */
+export function mixesExclusiveScope({
+  scopes,
+  exclusiveScope,
+}: {
+  scopes: readonly string[];
+  exclusiveScope: string;
+}): boolean {
+  return scopes.includes(exclusiveScope) && scopes.some((scope) => scope !== exclusiveScope);
+}

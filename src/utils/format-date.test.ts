@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LOCALES } from "@/i18n/config";
-import { formatDate, formatDateTime, formatLongDateTime } from "./format-date";
+import { formatDate, formatDateTime, formatLongDateTime, formatZonedDateTime } from "./format-date";
 
 // Locale-specific wording is Intl's job, so assert the parts every locale must render rather
 // than one locale's exact copy. The comparison locale is derived, so a renamed or removed
@@ -49,5 +49,25 @@ describe("formatLongDateTime", () => {
     expect(zoneName).toBeTruthy();
     expect(formatLongDateTime({ date: DATE, locale })).toContain(zoneName);
     expect(formatLongDateTime({ date: DATE, locale })).toContain("2024");
+  });
+});
+
+// The device card shows the time in the zone of the browser, so the text must name that zone.
+describe("formatZonedDateTime", () => {
+  test("names the zone it formats in", () => {
+    const zone = "Asia/Bangkok";
+    const zoneName = new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: zone, timeZoneName: "short" })
+      .formatToParts(DATE)
+      .find((part) => part.type === "timeZoneName")?.value;
+
+    expect(zoneName).toBeTruthy();
+    expect(formatZonedDateTime({ date: DATE, locale: DEFAULT_LOCALE, timeZone: zone })).toContain(zoneName);
+  });
+
+  test("moves the hour with the zone", () => {
+    const utc = formatZonedDateTime({ date: DATE, locale: DEFAULT_LOCALE, timeZone: DEFAULT_TIME_ZONE });
+    const bangkok = formatZonedDateTime({ date: DATE, locale: DEFAULT_LOCALE, timeZone: "Asia/Bangkok" });
+
+    expect(bangkok).not.toBe(utc);
   });
 });
