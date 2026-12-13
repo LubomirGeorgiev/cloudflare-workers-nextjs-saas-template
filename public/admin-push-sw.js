@@ -35,10 +35,10 @@ function readPayload(event) {
   const data = parseJson(event.data);
 
   return {
-    title: stringOr(data.title, FALLBACK_TITLE),
-    body: stringOr(data.body, ""),
-    tag: stringOr(data.tag, undefined),
-    url: stringOr(data.url, self.registration.scope),
+    title: stringOr({ value: data.title, fallback: FALLBACK_TITLE }),
+    body: stringOr({ value: data.body, fallback: "" }),
+    tag: stringOr({ value: data.tag, fallback: undefined }),
+    url: stringOr({ value: data.url, fallback: self.registration.scope }),
   };
 }
 
@@ -50,7 +50,7 @@ function parseJson(messageData) {
   }
 }
 
-function stringOr(value, fallback) {
+function stringOr({ value, fallback }) {
   return typeof value === "string" ? value : fallback;
 }
 

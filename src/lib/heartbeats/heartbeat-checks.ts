@@ -4,7 +4,7 @@ import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { getDB } from "@/db";
-import { apiKeyTable, heartbeatCheckTable, type HeartbeatCheck } from "@/db/schema";
+import { apiKeyTable, createHeartbeatCheckId, heartbeatCheckTable, type HeartbeatCheck } from "@/db/schema";
 import { ActionError } from "@/lib/action-error";
 import { listAdminApiKeys } from "@/lib/admin/admin-api-keys";
 import { ADMIN_ALERTS_INGEST_SCOPE, isIngestOnlyScopes } from "@/lib/api/admin-scopes";
@@ -20,7 +20,6 @@ import type {
 } from "@/schemas/admin-heartbeats.schema";
 import { formatApiKeyHint } from "@/utils/api-key-format";
 import { requireAdmin } from "@/utils/auth";
-import { createRandomId } from "@/utils/random-token";
 
 // Staff management of heartbeat checks for `/admin/heartbeats`. Each function checks the admin
 // role itself. The ping and the missed sweep are in `heartbeats.ts`.
@@ -86,7 +85,7 @@ export async function createHeartbeatCheck(
   await requireAdmin();
   await assertPingKeyAllowed(input.apiKeyId);
 
-  const id = `hbc_${createRandomId()}`;
+  const id = createHeartbeatCheckId();
   const nowSec = toUnixSeconds(new Date());
   const result = await writeOrRefuseTakenName(() => getDB().$client
     .prepare(

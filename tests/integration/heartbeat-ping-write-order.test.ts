@@ -142,3 +142,29 @@ test("a recovery records its alert only after the version-guarded ping write", a
   expect(seenAtAlertWrite).toEqual([pingAt]);
   expect(await readCheck(check.id)).toMatchObject({ missedAt: null, failedAt: null, lastPingAt: pingAt });
 });
+
+// The recovery ends the incident after its alert write, so a failure that lands in that gap must stay.
+test("a failed ping during a recovery alert write keeps the failure open", async () => {
+  const failedAt = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
+  const check = await seedCheck({ failedAt });
+  const okAt = new Date(failedAt.getTime() + 30_000);
+  const failAt = new Date(okAt.getTime() + 1_000);
+  const ping = { name: check.name, keyId: check.keyId, exitCode: null };
+
+  alertWriteHook.current = async () => {
+    alertWriteHook.current = null;
+    await recordHeartbeatPing({ ...ping, status: HEARTBEAT_PING_STATUSES.FAIL, now: failAt });
+  };
+
+  try {
+    await recordHeartbeatPing({ ...ping, status: HEARTBEAT_PING_STATUSES.OK, now: okAt });
+  } finally {
+    alertWriteHook.current = null;
+  }
+
+  expect(await readCheck(check.id)).toMatchObject({
+    failedAt,
+    lastStatus: HEARTBEAT_PING_STATUSES.FAIL,
+    lastPingAt: failAt,
+  });
+});

@@ -275,6 +275,11 @@ export const adminNotificationPreferenceTable = sqliteTable("admin_notification_
   uniqueIndex("admin_notification_preference_user_id_unique").on(table.userId),
 ]));
 
+// Also called by the guarded INSERT ... SELECT in `createHeartbeatCheck`, which skips schema defaults.
+export function createHeartbeatCheckId(): string {
+  return `hbc_${createRandomId()}`;
+}
+
 // A job that must ping in time. The cron records `heartbeat_missed` when it does not
 // (src/lib/heartbeats/heartbeat-rules.ts).
 export const heartbeatCheckTable = sqliteTable("heartbeat_check", {
@@ -282,7 +287,7 @@ export const heartbeatCheckTable = sqliteTable("heartbeat_check", {
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
   // database-level defaults (see CLAUDE.md D1 schema-change safety).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
-  id: text().primaryKey().$defaultFn(() => `hbc_${createRandomId()}`).notNull(),
+  id: text().primaryKey().$defaultFn(createHeartbeatCheckId).notNull(),
   // The slug in the ping URL.
   name: text({ length: HEARTBEAT_NAME_MAX_LENGTH }).notNull(),
   intervalSeconds: integer().notNull(),

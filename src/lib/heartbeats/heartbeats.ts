@@ -147,19 +147,28 @@ async function applyPing({
 
   if (incidentStartedAt) {
     await recordAdminAlertOrThrow(selectHeartbeatRecoveredAlert({ check, incidentStartedAt }));
-    await endIncident(check);
+    await endIncident({ check, pingAt: now });
   }
 
   return true;
 }
 
-// Matches the incident, not the version: a pause or an edit after the ping must not keep it open.
-async function endIncident(check: Pick<HeartbeatCheck, "id" | "missedAt" | "failedAt">): Promise<void> {
+// Matches the incident and this ping, not the version: a pause or an edit after the ping must not
+// keep it open, but a later ping (a new failure) must.
+async function endIncident({
+  check,
+  pingAt,
+}: {
+  check: Pick<HeartbeatCheck, "id" | "missedAt" | "failedAt">;
+  pingAt: Date;
+}): Promise<void> {
   await getDB()
     .update(heartbeatCheckTable)
     .set({ missedAt: null, failedAt: null })
     .where(and(
       eq(heartbeatCheckTable.id, check.id),
+      eq(heartbeatCheckTable.lastPingAt, pingAt),
+      eq(heartbeatCheckTable.lastStatus, HEARTBEAT_PING_STATUSES.OK),
       check.missedAt ? eq(heartbeatCheckTable.missedAt, check.missedAt) : isNull(heartbeatCheckTable.missedAt),
       check.failedAt ? eq(heartbeatCheckTable.failedAt, check.failedAt) : isNull(heartbeatCheckTable.failedAt),
     ));
