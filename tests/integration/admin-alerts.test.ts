@@ -207,6 +207,7 @@ describe("listAdminAlerts", () => {
     await seedAlert({ kind: ANY_KIND, lastSeenAt: daysBeforeNow(3), read: false });
 
     const { alerts: all } = await listAdminAlerts({
+      viewerUserId: STAFF_USER_ID,
       state: ADMIN_ALERT_LIST_STATES.ALL,
       limit: ADMIN_ALERT_LIST_MAX_LIMIT,
     });
@@ -222,13 +223,14 @@ describe("listAdminAlerts", () => {
     const walked: string[] = [];
     let cursor: string | undefined;
     do {
-      const page = await listAdminAlerts({ state: ADMIN_ALERT_LIST_STATES.ALL, limit: 1, cursor });
+      const page = await listAdminAlerts({ viewerUserId: STAFF_USER_ID, state: ADMIN_ALERT_LIST_STATES.ALL, limit: 1, cursor });
       walked.push(...page.alerts.map((alert) => alert.id));
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
     expect(walked).toEqual(all.map((alert) => alert.id));
 
     const { alerts: readOnly } = await listAdminAlerts({
+      viewerUserId: STAFF_USER_ID,
       state: ADMIN_ALERT_LIST_STATES.READ,
       limit: ADMIN_ALERT_LIST_MAX_LIMIT,
     });
@@ -258,6 +260,7 @@ describe("listAdminAlerts", () => {
     await seedAlert({ kind: ANY_KIND, lastSeenAt: NOW, read: false });
 
     const { alerts } = await listAdminAlerts({
+      viewerUserId: STAFF_USER_ID,
       teamId,
       state: ADMIN_ALERT_LIST_STATES.ALL,
       limit: ADMIN_ALERT_LIST_MAX_LIMIT,

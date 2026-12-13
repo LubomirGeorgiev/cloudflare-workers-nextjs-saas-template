@@ -115,7 +115,7 @@ Before pushing or deploying through GitHub Actions, explicitly tell the user whi
 
 1. **GitHub Actions secrets** are available only to the GitHub workflow. For the current deploy workflow, the required secret is `CLOUDFLARE_API_TOKEN`; the user must create/provide it manually and paste it into the secure `gh` prompt.
 2. **GitHub Actions variables** are non-secret values available to the GitHub workflow. Set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, enabled `NEXT_PUBLIC_*` values, and remember the deploy workflow auto-forwards repository `NEXT_PUBLIC_*` variables into the build.
-3. **Worker runtime secrets** are available to the deployed Worker, not to GitHub Actions. Ask the user to supply enabled-feature secrets such as `CLOUDFLARE_API_TOKEN`, `TURNSTILE_SECRET_KEY`, `STRIPE_SECRET_KEY`, and `GOOGLE_CLIENT_SECRET` through secure prompts or supported MCP secret writes.
+3. **Worker runtime secrets** are available to the deployed Worker, not to GitHub Actions. Ask the user to supply enabled-feature secrets such as `CLOUDFLARE_API_TOKEN`, `TURNSTILE_SECRET_KEY`, `STRIPE_SECRET_KEY`, `GOOGLE_CLIENT_SECRET`, and the three `VAPID_*` values for admin push alerts (see `docs/admin-alerts.md`) through secure prompts or supported MCP secret writes.
 4. **Worker runtime variables** are non-secret values available to the deployed Worker. Put `CLOUDFLARE_ACCOUNT_ID` in `wrangler.jsonc` under `vars` (see the `CLOUDFLARE_ACCOUNT_ID` section). Prefer `vars` for other stable values such as `GOOGLE_CLIENT_ID`; otherwise use Cloudflare MCP/dashboard/API.
 
 After setting repository configuration, verify without exposing values:

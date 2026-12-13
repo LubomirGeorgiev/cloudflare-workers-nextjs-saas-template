@@ -29,7 +29,7 @@ vi.mock("@/lib/oauth/oauth-apps", () => ({
 const { ensureOAuthAppRecord, groupDroppedScopes, persistApprovedOAuthApp, resolveConsentRequest } = await import(
   "@/lib/oauth/consent"
 );
-const { ADMIN_SCOPE_NAMES } = await import("@/lib/api/admin-scopes");
+const { ADMIN_ALERTS_INGEST_SCOPE, ADMIN_SCOPE_NAMES } = await import("@/lib/api/admin-scopes");
 const { API_SCOPE_NAMES, DCR_ALLOWED_SCOPES } = await import("@/lib/api/scopes");
 
 const REDIRECT_URI = "https://client.example/callback";
@@ -128,6 +128,19 @@ describe("offering inline verification", () => {
     expect(consent.grantedScopes).not.toContain("admin:read");
   });
 
+  test("never offers the ingest scope, which no verification unlocks", async () => {
+    stubAdminRequest({ isVerified: false });
+    mocks.parseAuthRequest.mockResolvedValue({
+      ...buildAuthRequest("dcr-client-id"),
+      scope: ["admin:read", ADMIN_ALERTS_INGEST_SCOPE],
+    });
+
+    const consent = await resolveConsentRequest({ authQuery: "q", isAdmin: true });
+
+    expect(consent.adminScopesToVerify).toEqual(["admin:read"]);
+    expect(consent.grantedScopes).not.toContain(ADMIN_ALERTS_INGEST_SCOPE);
+  });
+
   test("offers nothing to a non-admin, whatever the client asked for", async () => {
     stubAdminRequest({ isVerified: false });
 
@@ -156,8 +169,19 @@ describe("grouping dropped scopes by reason", () => {
       unverifiedPublic: [],
       unverifiedAdmin: [],
       adminOnly: [adminScope],
+      apiKeyOnly: [],
       unknown: [],
     });
+  });
+
+  // Verifying the app cannot unlock it, so an admin sees the real reason.
+  test("puts the ingest scope for an admin in the API-key-only group", () => {
+    const groups = groupDroppedScopes({ droppedScopes: [ADMIN_ALERTS_INGEST_SCOPE], isAdmin: true });
+
+    expect(groups.apiKeyOnly).toEqual([ADMIN_ALERTS_INGEST_SCOPE]);
+    expect(groups.unverifiedAdmin).toEqual([]);
+    expect(groupDroppedScopes({ droppedScopes: [ADMIN_ALERTS_INGEST_SCOPE], isAdmin: false }).adminOnly)
+      .toEqual([ADMIN_ALERTS_INGEST_SCOPE]);
   });
 
   test("puts internal scopes for an admin in the needs-verification group", () => {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, gt, inArray, isNull, lt, type SQL } from "drizzle-orm";
+import { and, count, gt, inArray, isNull, lt, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { CMS_ENTRY_VERSION_HISTORY_LIMIT, CMS_IMAGES_BASE_PATH } from "@/constants";
@@ -22,6 +22,7 @@ import {
 } from "@/constants/retention";
 import { getDB } from "@/db";
 import {
+  adminAlertCommentTable,
   adminAlertTable,
   apiKeyTable,
   cmsEntryVersionTable,
@@ -63,12 +64,19 @@ export async function purgeExpiredTeamInvitations(now = new Date()): Promise<num
   });
 }
 
-/** Delete admin alerts past their retention. The rule is `isExpiredAdminAlert`. */
+/**
+ * Delete admin alerts past their retention, and their comments in the same D1 batch. The rule is
+ * `isExpiredAdminAlert`. The comment delete selects the alerts with the same rule, so a comment goes
+ * only with its alert, and an alert never goes without its comments.
+ */
 export async function purgeExpiredAdminAlerts(now = new Date()): Promise<number> {
   return deleteMatchingRows({
     table: adminAlertTable,
     idColumn: adminAlertTable.id,
     isExpired: isExpiredAdminAlert({ now }),
+    dependentDeletes: (expiredIds) => [
+      getDB().delete(adminAlertCommentTable).where(inArray(adminAlertCommentTable.alertId, expiredIds)),
+    ],
   });
 }
 
@@ -101,16 +109,18 @@ export async function purgeExcessCmsEntryVersions(): Promise<number> {
 
 /**
  * Deletes one page of the rows that `isExpired` selects, in chunks. Each DELETE repeats the
- * predicate: D1 has no transactions, so a row can change between the read and the delete.
+ * predicate. `dependentDeletes` run first in the same D1 batch, on the ids that still match.
  */
 async function deleteMatchingRows({
   table,
   idColumn,
   isExpired,
+  dependentDeletes,
 }: {
   table: SQLiteTable;
   idColumn: SQLiteColumn;
   isExpired: SQL | undefined;
+  dependentDeletes?: (expiredIds: SQLWrapper) => [BatchStatement, ...BatchStatement[]];
 }): Promise<number> {
   const db = getDB();
   const candidates = await db
@@ -124,15 +134,24 @@ async function deleteMatchingRows({
   // A failed chunk aborts the run and is not retried here. The predicate selects it again on the
   // next run, so the only cost is a delay of one interval.
   for (const batch of chunk({ items: candidates, size: RETENTION_DELETE_BATCH_SIZE })) {
-    const result = await db
-      .delete(table)
-      .where(and(inArray(idColumn, batch.map((row) => row.id)), isExpired));
+    const stillExpired = and(inArray(idColumn, batch.map((row) => row.id)), isExpired);
+    const rowDelete = db.delete(table).where(stillExpired);
 
-    deletedCount += result.meta.changes;
+    if (!dependentDeletes) {
+      deletedCount += (await rowDelete).meta.changes;
+      continue;
+    }
+
+    const expiredIds = db.select({ id: idColumn }).from(table).where(stillExpired);
+    const results = await db.batch([...dependentDeletes(expiredIds), rowDelete]);
+
+    deletedCount += results.at(-1)?.meta.changes ?? 0;
   }
 
   return deletedCount;
 }
+
+type BatchStatement = Parameters<ReturnType<typeof getDB>["batch"]>[0][number];
 
 // Fails toward the top of the bucket. An unreadable cursor only costs the run its resume point, and
 // re-walking the head deletes nothing it should not.

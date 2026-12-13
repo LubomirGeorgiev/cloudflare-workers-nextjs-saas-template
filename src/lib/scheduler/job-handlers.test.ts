@@ -20,7 +20,9 @@ const {
   refreshTeamMemberSessionsMock,
   cancelTeamSubscriptionAsAdminMock,
   resumeWithdrawalMock,
+  processAdminAlertPushJobMock,
 } = vi.hoisted(() => ({
+  processAdminAlertPushJobMock: vi.fn(),
   publishScheduledCmsEntryIfDueMock: vi.fn(),
   // Both purges went through, unless a test says otherwise.
   repurgeCmsCachesMock: vi.fn(async (): Promise<CmsCachePurgeOutcome> => ({ zone: "ok", workersCache: "ok" })),
@@ -57,11 +59,54 @@ vi.mock("@/lib/billing/eu-withdrawal", () => ({
   resumeWithdrawal: resumeWithdrawalMock,
 }));
 
+vi.mock("@/lib/push/alert-push-job", () => ({
+  processAdminAlertPushJob: processAdminAlertPushJobMock,
+}));
+
 const { runScheduledJob } = await import("@/lib/scheduler/job-handlers");
 
 describe("scheduled job handlers", () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  test("routes an admin alert push to the push job with its version and attempt", async () => {
+    await runScheduledJob({
+      type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH,
+      payload: { alertId: "aal_1", deliveryVersion: 1_780_000_000 },
+      runAt: "2026-05-29T10:00:00.000Z",
+      attempts: 3,
+    });
+
+    expect(processAdminAlertPushJobMock).toHaveBeenCalledExactlyOnceWith({
+      alertId: "aal_1",
+      deliveryVersion: 1_780_000_000,
+      attempts: 3,
+    });
+  });
+
+  test("a run outside the queue consumer counts as the first attempt", async () => {
+    await runScheduledJob({
+      type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH,
+      payload: { alertId: "aal_1", deliveryVersion: 1 },
+      runAt: "2026-05-29T10:00:00.000Z",
+    });
+
+    expect(processAdminAlertPushJobMock).toHaveBeenCalledWith(expect.objectContaining({ attempts: 1 }));
+  });
+
+  test.each([
+    ["no alert id", { alertId: "", deliveryVersion: 1 }],
+    ["no delivery version", { alertId: "aal_1" }],
+    ["a delivery version that is not whole seconds", { alertId: "aal_1", deliveryVersion: 1.5 }],
+  ])("rejects an admin alert push with %s", async (_label, payload) => {
+    await expect(runScheduledJob({
+      type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH,
+      payload: payload as { alertId: string; deliveryVersion: number },
+      runAt: "2026-05-29T10:00:00.000Z",
+    })).rejects.toThrow();
+
+    expect(processAdminAlertPushJobMock).not.toHaveBeenCalled();
   });
 
   test("routes a billing cancellation retry to the shared staff cancel", async () => {

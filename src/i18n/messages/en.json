@@ -1061,6 +1061,7 @@
       "clampedScopes": "This app won't get these permissions because it isn't verified: {scopes}. If a tool you trust needs them, create an API key with them under Settings → API & MCP.",
       "clampedAdminScopesUnverified": "This app won't get these permissions because it isn't verified: {scopes}.",
       "clampedAdminScopes": "This app won't get these permissions because only administrators can grant them: {scopes}.",
+      "clampedApiKeyOnlyScopes": "This app won't get these permissions because only an admin API key can hold them: {scopes}.",
       "clampedUnknownScopes": "This app asked for permissions that don't exist: {scopes}.",
       "clientIdHostLabel": "Client ID hostname",
       "clientIdLabel": "Client ID",

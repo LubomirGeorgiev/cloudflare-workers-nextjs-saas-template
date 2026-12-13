@@ -20,6 +20,7 @@ import {
   nullableIsoDateSchema,
 } from "@/schemas/api/common.schema";
 import { adminAlertListFilterFields, markAdminAlertReadSchema } from "@/schemas/admin-alerts.schema";
+import { adminAlertCommentBodyField, deleteAdminAlertCommentSchema } from "@/schemas/admin-alert-comments.schema";
 import { setTeamNameSchema } from "@/schemas/admin-teams.schema";
 import {
   banDecisionFields,
@@ -281,9 +282,11 @@ export const adminListAlertsQuerySchema = v.object({
   }),
 });
 
-export const adminMarkAlertReadParamSchema = v.object({
+export const adminAlertIdParamSchema = v.object({
   alertId: markAdminAlertReadSchema.entries.alertId,
 });
+
+export const adminAlertCommentParamSchema = deleteAdminAlertCommentSchema;
 
 export const adminMarkAlertReadBodySchema = v.strictObject({
   count: v.pipe(
@@ -307,6 +310,7 @@ export const adminAlertSchema = v.object({
   readAt: nullableIsoDateSchema,
   details: v.nullable(v.record(v.string(), v.union([v.number(), v.string()]))),
   adminUrl: v.string(),
+  alertUrl: v.string(),
 });
 
 export const adminAlertListSchema = v.object({
@@ -326,6 +330,38 @@ export const adminMarkAlertReadResultSchema = v.object({
 
 export const adminMarkAllAlertsReadResultSchema = v.object({
   markedCount: v.number(),
+});
+
+export const adminAlertCommentBodySchema = v.strictObject({
+  body: v.pipe(
+    adminAlertCommentBodyField,
+    v.description("The comment text. Mention an admin with the token `@[<userId>]`, such as `@[usr_abc123]`."),
+  ),
+});
+
+const adminAlertCommentPersonSchema = v.object({
+  userId: v.string(),
+  name: v.string(),
+});
+
+export const adminAlertCommentSchema = v.object({
+  id: v.string(),
+  alertId: v.string(),
+  author: adminAlertCommentPersonSchema,
+  body: v.string(),
+  // The live admins among the mention tokens. A token of another user is not in the list.
+  mentions: v.array(adminAlertCommentPersonSchema),
+  createdAt: isoDateSchema,
+  editedAt: nullableIsoDateSchema,
+});
+
+export const adminAlertCommentListSchema = v.object({
+  comments: v.array(adminAlertCommentSchema),
+});
+
+export const adminDeletedAlertCommentSchema = v.object({
+  id: v.string(),
+  deleted: v.literal(true),
 });
 
 // The panel's own field rules, so a name or id the panel refuses is refused here too.

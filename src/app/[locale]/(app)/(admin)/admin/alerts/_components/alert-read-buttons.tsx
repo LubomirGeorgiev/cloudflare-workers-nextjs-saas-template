@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import type { AdminAlertSeverity } from "@/lib/admin-alerts/alert-kinds";
+import { hasNarrowingAlertFilter } from "@/lib/admin-alerts/alert-list-filter";
 import { ADMIN_ALERT_BULK_READ_TARGETS, MARK_ADMIN_ALERT_READ_RESULTS } from "@/lib/admin-alerts/alert-rules";
 
 import {
   markAdminAlertReadAction,
   markAllAdminAlertsReadAction,
 } from "../../_actions/admin-alert-actions";
+
+import { useAlertListParams } from "./use-alert-list-params";
 
 export function MarkAlertReadButton({ alertId, count }: { alertId: string; count: number }) {
   const router = useRouter();
@@ -36,14 +38,15 @@ export function MarkAlertReadButton({ alertId, count }: { alertId: string; count
 }
 
 export function MarkAllAlertsReadButton({
-  severity,
-  unreadCount,
+  markReadCount,
 }: {
-  /** The severity filter of the page. Null marks every unread alert read. */
-  severity: AdminAlertSeverity | null;
-  unreadCount: number;
+  /** From `countAdminAlertsToMarkRead` for the filters of the page. */
+  markReadCount: number;
 }) {
   const router = useRouter();
+  // The nuqs state of the filter bar, so a click sends search text that is still in the debounce.
+  const { params } = useAlertListParams();
+  const isNarrowed = hasNarrowingAlertFilter(params);
 
   const { execute, isExecuting } = useAction(markAllAdminAlertsReadAction, {
     onError: ({ error }) => {
@@ -61,10 +64,26 @@ export function MarkAllAlertsReadButton({
     <Button
       size="sm"
       variant="outline"
-      disabled={isExecuting || unreadCount === 0}
-      onClick={() => execute({ severity: severity ?? ADMIN_ALERT_BULK_READ_TARGETS.ALL })}
+      disabled={isExecuting || markReadCount === 0}
+      onClick={() => execute({
+        severity: params.severity ?? ADMIN_ALERT_BULK_READ_TARGETS.ALL,
+        source: params.source ?? undefined,
+        kind: params.kind ?? undefined,
+        subjectId: params.subjectId ?? undefined,
+        comments: params.comments ?? undefined,
+        lastSeen: params.lastSeen ?? undefined,
+        q: params.q ?? undefined,
+      })}
     >
-      {unreadCount > 0 ? `Mark all read (${unreadCount})` : "Mark all read"}
+      {markAllLabel({ count: markReadCount, isNarrowed })}
     </Button>
   );
+}
+
+function markAllLabel({ count, isNarrowed }: { count: number; isNarrowed: boolean }): string {
+  if (isNarrowed) {
+    return count > 0 ? `Mark ${count} matching read` : "Mark matching read";
+  }
+
+  return count > 0 ? `Mark all read (${count})` : "Mark all read";
 }

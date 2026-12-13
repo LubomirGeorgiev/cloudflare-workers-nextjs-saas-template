@@ -24,6 +24,7 @@ import { escapeHtml } from "@/utils/escape-html";
 import { formatLongDateTime } from "@/utils/format-date";
 import { formatPrice } from "@/utils/format-price";
 import { absoluteLocalizedUrl } from "@/utils/i18n-urls";
+import { selectAdminAlertPath } from "@/lib/admin-alerts/alert-rules";
 import {
   EMAIL_TEMPLATE_TYPES,
   PAYMENT_STATUS_EMAIL_TEMPLATES,
@@ -119,7 +120,31 @@ vi.mock("@/utils/trace", () => {
   return { withSpan: ({ run }: { run: (traced: typeof span) => Promise<unknown> }) => run(span) };
 });
 
-const { renderTransactionalEmail, sendEmailJob, sendTransactionalEmailNow } = await import("@/utils/email");
+const { enqueueEmailSendsMock, loadAlertEmailAddressMock, loadCommentEmailAddressMock, localMode } = vi.hoisted(() => ({
+  enqueueEmailSendsMock: vi.fn(async (__params: { emails: readonly { payload: unknown; dedupeKey?: string }[] }) => undefined),
+  loadAlertEmailAddressMock: vi.fn(async (__userId: string): Promise<string | null> => null),
+  loadCommentEmailAddressMock: vi.fn(async (__userId: string): Promise<string | null> => null),
+  localMode: { value: false },
+}));
+
+vi.mock("@/lib/scheduler/enqueue", () => ({ enqueueEmailSends: enqueueEmailSendsMock }));
+vi.mock("@/lib/push/alert-email-recipients", () => ({
+  loadAlertEmailAddress: loadAlertEmailAddressMock,
+  loadCommentEmailAddress: loadCommentEmailAddressMock,
+}));
+vi.mock("@/utils/is-local", () => ({
+  get isLocalMode() {
+    return localMode.value;
+  },
+}));
+
+const {
+  renderTransactionalEmail,
+  sendAdminAlertCommentEmails,
+  sendAdminAlertEmails,
+  sendEmailJob,
+  sendTransactionalEmailNow,
+} = await import("@/utils/email");
 const { EMAIL_SEND_OUTCOMES, EMAIL_SENT_MARKER, selectEmailSendOutcome } = await import("@/utils/email-sent-marker");
 
 const EMAIL_OUTCOME_ATTRIBUTE = "app.email.outcome";
@@ -361,6 +386,24 @@ describe("transactional email", () => {
     expect(renderedEmail.html).not.toContain("white-space:pre-line");
   });
 
+  // Staff tooling is English only. The text is the push summary, and the link is the alert page.
+  test("renders the admin alert email in English with the summary and an absolute alert link", async () => {
+    const renderedEmail = await renderTransactionalEmail({
+      to: "admin@example.com",
+      template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT,
+      data: { alertId: "aal_1", title: "Heartbeat missed", summary: "Error · Heartbeat missed · nightly&backup" },
+    });
+    const alertsUrl = absoluteLocalizedUrl({ pathname: selectAdminAlertPath("aal_1"), locale: DEFAULT_LOCALE });
+
+    expect(renderedEmail.to).toBe("admin@example.com");
+    expect(renderedEmail.subject).toContain("Heartbeat missed");
+    expect(renderedEmail.html).toContain('<html lang="en">');
+    expect(renderedEmail.html).toContain(escapeHtml("Error · Heartbeat missed · nightly&backup"));
+    expect(renderedEmail.html).toContain(`href="${escapeHtml(alertsUrl)}"`);
+    expect(alertsUrl.startsWith(SITE_URL)).toBe(true);
+    expect(renderedEmail.text).toContain(alertsUrl);
+  });
+
   // Stripe caps a metadata value at 500 characters, and the consent text is stored there verbatim.
   test.each(LOCALES)("keeps the %s immediate-start consent within the Stripe metadata limit", async (locale) => {
     const t = await getTranslator({ locale, namespace: "Client.Dashboard.Billing" });
@@ -592,6 +635,163 @@ describe("email job idempotency", () => {
     expect(env.EMAIL.send).toHaveBeenCalledOnce();
     expect(env.KV_STORE.get).not.toHaveBeenCalled();
     expect(env.KV_STORE.put).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin alert email", () => {
+  const recipients = [
+    { userId: "usr_1", dedupeKey: "admin-alert:aal_1:100:usr_1" },
+    { userId: "usr_2", dedupeKey: "admin-alert:aal_1:100:usr_2" },
+  ];
+  const text = { alertId: "aal_1", title: "Heartbeat missed", summary: "Error · Heartbeat missed · nightly-backup" };
+
+  function mockEnv() {
+    const env = {
+      EMAIL: { send: vi.fn(async () => undefined) },
+      EMAIL_FROM: "noreply@example.com",
+      KV_STORE: { get: vi.fn(async () => null), put: vi.fn(async () => undefined) },
+    };
+    getCloudflareContextMock.mockResolvedValue({ env });
+
+    return env;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    spanAttributes.clear();
+    localMode.value = false;
+  });
+
+  test("queues the user id and the dedupe key of each recipient, never an address", async () => {
+    await sendAdminAlertEmails({ recipients, ...text });
+
+    expect(enqueueEmailSendsMock).toHaveBeenCalledExactlyOnceWith({
+      emails: recipients.map(({ userId, dedupeKey }) => ({
+        payload: { userId, template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT, data: text },
+        dedupeKey,
+      })),
+    });
+    expect(JSON.stringify(enqueueEmailSendsMock.mock.calls)).not.toContain("@");
+  });
+
+  // The one local-mode gate: the batch form logs each email that the recipient check lets through.
+  test("in local mode logs the emails of current recipients and queues nothing", async () => {
+    localMode.value = true;
+    loadAlertEmailAddressMock.mockImplementation(async (userId) => (userId === "usr_1" ? "admin@example.com" : null));
+    const log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await sendAdminAlertEmails({ recipients, ...text });
+
+    expect(enqueueEmailSendsMock).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0]?.[0])).toContain("To: admin@example.com");
+  });
+
+  test("the email job reads the address at send time", async () => {
+    const env = mockEnv();
+    loadAlertEmailAddressMock.mockResolvedValue("admin@example.com");
+
+    await sendEmailJob({
+      payload: { userId: "usr_1", template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT, data: text },
+      dedupeKey: "admin-alert:aal_1:100:usr_1",
+    });
+
+    expect(loadAlertEmailAddressMock).toHaveBeenCalledWith("usr_1");
+    expect(env.EMAIL.send).toHaveBeenCalledWith(expect.objectContaining({ to: "admin@example.com" }));
+    expect(env.KV_STORE.put).toHaveBeenCalledOnce();
+  });
+
+  // A demotion, a ban, or an opt-out between the enqueue and the send.
+  test("the email job sends nothing to a user who no longer gets the email", async () => {
+    const env = mockEnv();
+    loadAlertEmailAddressMock.mockResolvedValue(null);
+
+    await sendEmailJob({
+      payload: { userId: "usr_1", template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT, data: text },
+      dedupeKey: "admin-alert:aal_1:100:usr_1",
+    });
+
+    expect(env.EMAIL.send).not.toHaveBeenCalled();
+    expect(env.KV_STORE.put).not.toHaveBeenCalled();
+    expect(spanAttributes.get(EMAIL_OUTCOME_ATTRIBUTE)).toBe("skipped_not_recipient");
+  });
+
+  test("a retry of the push job does not send the email twice", async () => {
+    const env = mockEnv();
+    env.KV_STORE.get.mockResolvedValue("1" as never);
+    loadAlertEmailAddressMock.mockResolvedValue("admin@example.com");
+
+    await sendEmailJob({
+      payload: { userId: "usr_1", template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT, data: text },
+      dedupeKey: "admin-alert:aal_1:100:usr_1",
+    });
+
+    expect(env.EMAIL.send).not.toHaveBeenCalled();
+    expect(spanAttributes.get(EMAIL_OUTCOME_ATTRIBUTE)).toBe(EMAIL_SEND_OUTCOMES.SKIPPED_ALREADY_SENT);
+  });
+});
+
+describe("admin alert comment email", () => {
+  const summary = "Ana mentioned you on Heartbeat missed";
+  const recipients = [{ userId: "usr_1", dedupeKey: "admin-alert-comment:aac_1:100:usr_1", summary }];
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    spanAttributes.clear();
+  });
+
+  test("queues the user id, the alert id, and the line, never an address or comment text", async () => {
+    await sendAdminAlertCommentEmails({ alertId: "aal_1", recipients });
+
+    expect(enqueueEmailSendsMock).toHaveBeenCalledExactlyOnceWith({
+      emails: [{
+        payload: { userId: "usr_1", template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT, data: { alertId: "aal_1", summary } },
+        dedupeKey: recipients[0]?.dedupeKey,
+      }],
+    });
+  });
+
+  test("queues nothing for no recipients", async () => {
+    await sendAdminAlertCommentEmails({ alertId: "aal_1", recipients: [] });
+
+    expect(enqueueEmailSendsMock).not.toHaveBeenCalled();
+  });
+
+  test("renders in English with the line and an absolute link to the alert page", async () => {
+    const renderedEmail = await renderTransactionalEmail({
+      to: "admin@example.com",
+      template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT,
+      data: { alertId: "aal_1", summary: "Ana & Bo commented on Heartbeat missed" },
+    });
+    const alertUrl = absoluteLocalizedUrl({ pathname: selectAdminAlertPath("aal_1"), locale: DEFAULT_LOCALE });
+
+    expect(renderedEmail.subject).toContain("Heartbeat missed");
+    expect(renderedEmail.html).toContain('<html lang="en">');
+    expect(renderedEmail.html).toContain(escapeHtml("Ana & Bo commented on Heartbeat missed"));
+    expect(renderedEmail.html).toContain(`href="${escapeHtml(alertUrl)}"`);
+    expect(renderedEmail.text).toContain(alertUrl);
+  });
+
+  // The comment switch, not the error switch, decides at send time.
+  test("the email job reads the comment opt-in at send time", async () => {
+    const env = {
+      EMAIL: { send: vi.fn(async () => undefined) },
+      EMAIL_FROM: "noreply@example.com",
+      KV_STORE: { get: vi.fn(async () => null), put: vi.fn(async () => undefined) },
+    };
+    getCloudflareContextMock.mockResolvedValue({ env });
+    loadCommentEmailAddressMock.mockResolvedValueOnce(null);
+
+    await sendEmailJob({
+      payload: { userId: "usr_1", template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT, data: { alertId: "aal_1", summary } },
+      dedupeKey: recipients[0]?.dedupeKey,
+    });
+
+    expect(loadCommentEmailAddressMock).toHaveBeenCalledWith("usr_1");
+    expect(loadAlertEmailAddressMock).not.toHaveBeenCalled();
+    expect(env.EMAIL.send).not.toHaveBeenCalled();
+    expect(spanAttributes.get(EMAIL_OUTCOME_ATTRIBUTE)).toBe("skipped_not_recipient");
   });
 });
 

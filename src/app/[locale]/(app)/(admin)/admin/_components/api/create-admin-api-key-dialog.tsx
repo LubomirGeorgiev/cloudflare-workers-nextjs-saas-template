@@ -43,16 +43,18 @@ export interface AdminApiEndpoints {
 
 export function CreateAdminApiKeyDialog({
   scopeOptions,
+  ingestScope,
   endpoints,
 }: {
   scopeOptions: ScopeOption[];
+  ingestScope: string;
   endpoints: AdminApiEndpoints;
 }) {
   return (
     <ApiKeyCreationDialog
       triggerLabel="Create internal key"
       renderForm={(onCreated) => (
-        <CreateAdminApiKeyForm scopeOptions={scopeOptions} onCreated={onCreated} />
+        <CreateAdminApiKeyForm scopeOptions={scopeOptions} ingestScope={ingestScope} onCreated={onCreated} />
       )}
       renderSecret={({ secret, onDone }) => (
         <AdminApiKeySecretReveal secret={secret} endpoints={endpoints} onDone={onDone} />
@@ -63,9 +65,11 @@ export function CreateAdminApiKeyDialog({
 
 function CreateAdminApiKeyForm({
   scopeOptions,
+  ingestScope,
   onCreated,
 }: {
   scopeOptions: ScopeOption[];
+  ingestScope: string;
   onCreated: (secret: string | null) => void;
 }) {
   const router = useRouter();
@@ -90,6 +94,8 @@ function CreateAdminApiKeyForm({
   });
 
   const selectedScopes = form.watch("scopes") ?? [];
+  // Mirrors the never-expires rule in `createAdminApiKey` (src/lib/admin/admin-api-keys.ts).
+  const isIngestKey = selectedScopes.includes(ingestScope);
 
   return (
     <>
@@ -125,14 +131,26 @@ function CreateAdminApiKeyForm({
             control={form.control}
             name="scopes"
             render={() => (
-              <ScopePicker
-                label="Internal scopes"
-                options={scopeOptions}
-                selectedScopes={selectedScopes}
-                onChange={(scopes) =>
-                  form.setValue("scopes", scopes, { shouldValidate: true, shouldDirty: true })
-                }
-              />
+              <div className="space-y-2">
+                <ScopePicker
+                  label="Internal scopes"
+                  options={scopeOptions}
+                  selectedScopes={selectedScopes}
+                  exclusiveScope={ingestScope}
+                  onChange={(scopes) => {
+                    form.setValue("scopes", scopes, { shouldValidate: true, shouldDirty: true });
+                    if (scopes.includes(ingestScope)) {
+                      form.setValue("expiresInDays", undefined, { shouldValidate: true });
+                    }
+                  }}
+                />
+                {isIngestKey ? (
+                  <p className="text-xs text-muted-foreground">
+                    An ingest key holds only <code className="font-mono">{ingestScope}</code>, so a leaked
+                    key can send alerts but read nothing.
+                  </p>
+                ) : null}
+              </div>
             )}
           />
 
@@ -148,7 +166,14 @@ function CreateAdminApiKeyForm({
                   label="Expiry"
                   neverLabel="Never expires"
                   formatDays={(days) => `${days} days`}
+                  disabled={isIngestKey}
                 />
+                {isIngestKey ? (
+                  <p className="text-xs text-muted-foreground">
+                    An ingest key never expires. An expired key would make every check of its machine
+                    miss at the same time. Rotate it by hand.
+                  </p>
+                ) : null}
                 <FormMessage />
               </FormItem>
             )}

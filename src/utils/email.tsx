@@ -12,6 +12,7 @@ import { REFUND_DEADLINE_DAYS, type WithdrawalRefundKind } from "@/constants/eu-
 import { EMAIL_LOGO_IMAGE } from "@/constants/logo-url";
 import { DEFAULT_LOCALE, isKnownLocale, type Locale } from "@/i18n/config";
 import { getTranslator } from "@/i18n/translator";
+import { selectAdminAlertUrl } from "@/lib/admin-alerts/alert-links";
 import { getCloudflareContext } from "@/utils/cloudflare-context";
 import { escapeHtml } from "@/utils/escape-html";
 import { absoluteLocalizedUrl } from "@/utils/i18n-urls";
@@ -24,6 +25,7 @@ import {
   type EmailSendJobPayload,
   type PaymentStatusEmailTemplate,
 } from "@/lib/scheduler/jobs";
+import { enqueueEmailSends, type QueuedEmailSend } from "@/lib/scheduler/enqueue";
 import { persistScheduledJob, sendPersistedJob } from "@/lib/scheduler/scheduler";
 import {
   EMAIL_SEND_OUTCOMES,
@@ -37,11 +39,13 @@ import { isLocalMode } from "./is-local";
 
 const EMAIL_SEND_SPAN_NAME = "app.email.send";
 const EMAIL_OUTCOME_ATTRIBUTE = "app.email.outcome";
+// The outcome of a queued email whose recipient no longer gets it (the admin alert email).
+const SKIPPED_NOT_RECIPIENT_OUTCOME = "skipped_not_recipient";
 
-// The ban and unban notices are English only, the one exception to the catalog rule. Staff type
-// the reason in English, and a half-translated email reads badly. A literal, not DEFAULT_LOCALE,
-// because a fork can change its default locale.
-const BAN_EMAIL_LOCALE = "en";
+// The ban and unban notices are English only, an exception to the catalog rule. Staff type the
+// reason in English, and a half-translated email reads badly. The admin alert email is English
+// because the admin panel is English-only staff tooling. A literal: a fork can change DEFAULT_LOCALE.
+const ENGLISH_EMAIL_LOCALE = "en";
 
 // Say "contact support", not "reply to this email": the reply-to header exists only when
 // EMAIL_REPLY_TO is set.
@@ -64,6 +68,26 @@ const UNBAN_NOTICE_COPY = {
     "Paid subscriptions on teams you own were cancelled. Subscribe again to get them back.",
   secondary: `If you have any questions, contact ${SITE_DOMAIN} support.`,
   footer: `This is an automated message from ${SITE_DOMAIN}.`,
+} as const;
+
+const ADMIN_ALERT_EMAIL_COPY = {
+  greeting: "Hello,",
+  intro: "An admin alert needs your attention:",
+  buttonLabel: "Open the alert",
+  fallbackText: "If the button does not work, copy this link into your browser:",
+  secondary: "You get this email because you turned on error emails in the notification settings of the admin panel.",
+  footer: `This is an automated message from ${SITE_DOMAIN}.`,
+} as const;
+
+// No comment text: the email names the author and the alert only. The admin reads it on the page.
+const ADMIN_ALERT_COMMENT_EMAIL_COPY = {
+  greeting: "Hello,",
+  intro: "There is a new comment on an admin alert:",
+  buttonLabel: "Open the alert",
+  fallbackText: ADMIN_ALERT_EMAIL_COPY.fallbackText,
+  secondary:
+    "You get this email because you turned on comment emails in the notification settings of the admin panel.",
+  footer: ADMIN_ALERT_EMAIL_COPY.footer,
 } as const;
 
 // A Record, not a ternary: a new payment template fails typecheck until it names its catalog copy.
@@ -196,7 +220,12 @@ export async function sendEmailJob({
         return;
       }
 
-      const email = await renderTransactionalEmail(payload);
+      const email = await renderQueuedEmail(payload);
+      if (!email) {
+        span.setAttribute(EMAIL_OUTCOME_ATTRIBUTE, SKIPPED_NOT_RECIPIENT_OUTCOME);
+        return;
+      }
+
       try {
         await sendTransactionalEmailNow(email);
       } catch (error) {
@@ -242,11 +271,7 @@ async function enqueueTransactionalEmail({
   payload: EmailSendJobPayload;
   saved?: Pick<SavedEmail, "dedupeKey" | "runAt">;
 }): Promise<void> {
-  // Every send below passes this gate, so no template can miss it. A save without a send
-  // (`saveOrderConfirmationEmail`) checks local mode on its own.
-  if (isLocalMode) {
-    logTransactionalEmail(await renderTransactionalEmail(payload));
-
+  if (await logInLocalMode([payload])) {
     return;
   }
 
@@ -268,6 +293,56 @@ async function enqueueTransactionalEmail({
     payload,
     runAt: new Date(),
   }));
+}
+
+/** The batch form of `enqueueTransactionalEmail`: one queue batch for many emails. */
+async function enqueueTransactionalEmails({ emails }: { emails: readonly QueuedEmailSend[] }): Promise<void> {
+  if (await logInLocalMode(emails.map(({ payload }) => payload))) {
+    return;
+  }
+
+  await enqueueEmailSends({ emails });
+}
+
+// The one local-mode gate: every send passes it, so no template can miss it. A save without a
+// send (`saveOrderConfirmationEmail`) checks local mode on its own.
+async function logInLocalMode(payloads: readonly EmailSendJobPayload[]): Promise<boolean> {
+  if (!isLocalMode) {
+    return false;
+  }
+
+  for (const payload of payloads) {
+    const email = await renderQueuedEmail(payload);
+
+    if (email) {
+      logTransactionalEmail(email);
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Renders a queued email. The two admin emails hold a user id, so the address, the live admin role,
+ * and the opt-in are read now. Null when that user no longer gets the email.
+ */
+async function renderQueuedEmail(payload: EmailSendJobPayload): Promise<TransactionalEmailOptions | null> {
+  if (payload.template === EMAIL_TEMPLATE_TYPES.ADMIN_ALERT) {
+    // Lazy: only the admin templates need the admin role graph, so the other emails do not load it.
+    const { loadAlertEmailAddress } = await import("@/lib/push/alert-email-recipients");
+    const to = await loadAlertEmailAddress(payload.userId);
+
+    return to === null ? null : renderAdminAlertEmail({ to, template: payload.template, data: payload.data });
+  }
+
+  if (payload.template === EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT) {
+    const { loadCommentEmailAddress } = await import("@/lib/push/alert-email-recipients");
+    const to = await loadCommentEmailAddress(payload.userId);
+
+    return to === null ? null : renderAdminAlertCommentEmail({ to, template: payload.template, data: payload.data });
+  }
+
+  return renderTransactionalEmail(payload);
 }
 
 /** Sends an email that a `save...Email` function saved. Never rejects on a queue or D1 failure. */
@@ -396,7 +471,7 @@ function optionalBlocksHtml({
 }
 
 export async function renderTransactionalEmail(
-  payload: EmailSendJobPayload,
+  payload: RenderableEmailPayload,
 ): Promise<TransactionalEmailOptions> {
   // Load the translator per case: the ban and unban notices are English and have no `locale`.
   switch (payload.template) {
@@ -496,7 +571,7 @@ export async function renderTransactionalEmail(
     case EMAIL_TEMPLATE_TYPES.BAN_NOTICE: {
       // No `cta`: a suspended account has nothing to click.
       const emailTemplate = buildEmailTemplate({
-        locale: BAN_EMAIL_LOCALE,
+        locale: ENGLISH_EMAIL_LOCALE,
         title: BAN_NOTICE_COPY.title,
         greeting: `Hi ${payload.data.username},`,
         intro: payload.data.subscriptionCancelled
@@ -523,7 +598,7 @@ export async function renderTransactionalEmail(
         : UNBAN_NOTICE_COPY.notRestored;
 
       const emailTemplate = buildEmailTemplate({
-        locale: BAN_EMAIL_LOCALE,
+        locale: ENGLISH_EMAIL_LOCALE,
         title: UNBAN_NOTICE_COPY.title,
         greeting: `Hi ${payload.data.username},`,
         intro: payload.data.externalReason
@@ -549,7 +624,72 @@ export async function renderTransactionalEmail(
       return renderOrderConfirmationEmail(payload);
     case EMAIL_TEMPLATE_TYPES.WITHDRAWAL_RECEIPT:
       return renderWithdrawalReceiptEmail(payload);
+    case EMAIL_TEMPLATE_TYPES.ADMIN_ALERT:
+      // A queued admin alert email holds a user id. `renderQueuedEmail` checks it and adds the address.
+      if (!("to" in payload)) {
+        throw new Error("Render a queued admin alert email with renderQueuedEmail");
+      }
+      return renderAdminAlertEmail(payload);
+    case EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT:
+      if (!("to" in payload)) {
+        throw new Error("Render a queued admin alert comment email with renderQueuedEmail");
+      }
+      return renderAdminAlertCommentEmail(payload);
   }
+}
+
+/** The data is the push summary only: the severity, the kind title, and one short code. */
+function renderAdminAlertEmail(payload: AdminAlertEmail): TransactionalEmailOptions {
+  const alertUrl = selectAdminAlertUrl(payload.data.alertId);
+  const subject = `[${SITE_NAME}] ${payload.data.title}`;
+  const emailTemplate = buildEmailTemplate({
+    locale: ENGLISH_EMAIL_LOCALE,
+    title: payload.data.title,
+    greeting: ADMIN_ALERT_EMAIL_COPY.greeting,
+    intro: ADMIN_ALERT_EMAIL_COPY.intro,
+    details: payload.data.summary,
+    cta: {
+      label: ADMIN_ALERT_EMAIL_COPY.buttonLabel,
+      url: alertUrl,
+      fallbackText: ADMIN_ALERT_EMAIL_COPY.fallbackText,
+    },
+    secondaryText: ADMIN_ALERT_EMAIL_COPY.secondary,
+    footerText: ADMIN_ALERT_EMAIL_COPY.footer,
+  });
+
+  return {
+    to: payload.to,
+    subject,
+    html: emailTemplate.html,
+    text: emailTemplate.text,
+    type: payload.template,
+  };
+}
+
+/** The data is one line: the author and the alert title. The link is the page of the alert. */
+function renderAdminAlertCommentEmail(payload: AdminAlertCommentEmail): TransactionalEmailOptions {
+  const emailTemplate = buildEmailTemplate({
+    locale: ENGLISH_EMAIL_LOCALE,
+    title: payload.data.summary,
+    greeting: ADMIN_ALERT_COMMENT_EMAIL_COPY.greeting,
+    intro: ADMIN_ALERT_COMMENT_EMAIL_COPY.intro,
+    details: payload.data.summary,
+    cta: {
+      label: ADMIN_ALERT_COMMENT_EMAIL_COPY.buttonLabel,
+      url: selectAdminAlertUrl(payload.data.alertId),
+      fallbackText: ADMIN_ALERT_COMMENT_EMAIL_COPY.fallbackText,
+    },
+    secondaryText: ADMIN_ALERT_COMMENT_EMAIL_COPY.secondary,
+    footerText: ADMIN_ALERT_COMMENT_EMAIL_COPY.footer,
+  });
+
+  return {
+    to: payload.to,
+    subject: `[${SITE_NAME}] ${payload.data.summary}`,
+    html: emailTemplate.html,
+    text: emailTemplate.text,
+    type: payload.template,
+  };
 }
 
 /**
@@ -908,6 +1048,52 @@ export async function sendWithdrawalReceiptEmail({
   });
 }
 
+/**
+ * One admin alert email for each recipient, in one queue batch. The queue carries the user id, not
+ * the address. The text is the push summary only. The dedupe key stops a second send on a retry.
+ */
+export async function sendAdminAlertEmails({
+  alertId,
+  recipients,
+  title,
+  summary,
+}: {
+  alertId: string;
+  recipients: readonly { userId: string; dedupeKey: string }[];
+  title: string;
+  summary: string;
+}): Promise<void> {
+  await enqueueTransactionalEmails({
+    emails: recipients.map(({ userId, dedupeKey }) => ({
+      payload: { userId, template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT, data: { alertId, title, summary } },
+      dedupeKey,
+    })),
+  });
+}
+
+/**
+ * One comment email for each recipient, in one queue batch. The queue carries the user id, not the
+ * address. The summary is one line for each recipient. The dedupe key stops a second send on a retry.
+ */
+export async function sendAdminAlertCommentEmails({
+  alertId,
+  recipients,
+}: {
+  alertId: string;
+  recipients: readonly { userId: string; dedupeKey: string; summary: string }[];
+}): Promise<void> {
+  if (recipients.length === 0) {
+    return;
+  }
+
+  await enqueueTransactionalEmails({
+    emails: recipients.map(({ userId, dedupeKey, summary }) => ({
+      payload: { userId, template: EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT, data: { alertId, summary } },
+      dedupeKey,
+    })),
+  });
+}
+
 type EmailTranslator = Awaited<ReturnType<typeof getEmailTranslator>>["t"];
 
 /** An email job row in D1 that no queue message has sent yet. */
@@ -917,4 +1103,14 @@ export interface SavedEmail {
   runAt: Date;
 }
 
+type AdminAlertEmailJobPayload = Extract<EmailSendJobPayload, { template: typeof EMAIL_TEMPLATE_TYPES.ADMIN_ALERT }>;
+/** The admin alert email after the send-time check: the address replaces the user id. */
+type AdminAlertEmail = Omit<AdminAlertEmailJobPayload, "userId"> & { to: string };
+type AdminAlertCommentEmailJobPayload = Extract<
+  EmailSendJobPayload,
+  { template: typeof EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT }
+>;
+type AdminAlertCommentEmail = Omit<AdminAlertCommentEmailJobPayload, "userId"> & { to: string };
+/** What the renderer takes: a queued email, or an admin email after its send-time check. */
+type RenderableEmailPayload = EmailSendJobPayload | AdminAlertEmail | AdminAlertCommentEmail;
 type OrderConfirmationPayload = Extract<EmailSendJobPayload, { template: typeof EMAIL_TEMPLATE_TYPES.ORDER_CONFIRMATION }>;

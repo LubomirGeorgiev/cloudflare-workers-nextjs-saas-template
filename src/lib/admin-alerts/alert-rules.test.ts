@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  ADMIN_API_DOCS_PATH,
+  ADMIN_HEARTBEATS_PATH,
   ADMIN_JOBS_PATH,
   ADMIN_SYSTEM_PATH,
   ADMIN_TEAMS_PATH,
@@ -11,6 +13,7 @@ import {
 import {
   ADMIN_ALERT_KINDS,
   ADMIN_ALERT_SEVERITIES,
+  ADMIN_ALERT_SOURCES,
   ADMIN_ALERT_SUBJECT_TYPES,
   type AdminAlertKind,
 } from "@/lib/admin-alerts/alert-kinds";
@@ -26,6 +29,7 @@ import {
   encodeAlertCursor,
   formatUnreadBadgeCount,
   selectAlertHref,
+  selectAlertSeverity,
   selectAlertTitle,
   selectExpiredAlertCutoffs,
 } from "@/lib/admin-alerts/alert-rules";
@@ -76,6 +80,10 @@ describe("selectAlertHref", () => {
       .toBe(ADMIN_JOBS_PATH);
     expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.SYSTEM, subjectId: null }))
       .toBe(ADMIN_SYSTEM_PATH);
+    expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.INGEST_KEY, subjectId: "akey_1" }))
+      .toBe(ADMIN_API_DOCS_PATH);
+    expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.HEARTBEAT_CHECK, subjectId: "hbc_1" }))
+      .toBe(ADMIN_HEARTBEATS_PATH);
   });
 
   test("falls back to the list page when the subject has no id", () => {
@@ -88,6 +96,29 @@ describe("selectAlertHref", () => {
   test("encodes the subject id as one path segment", () => {
     expect(selectAlertHref({ subjectType: ADMIN_ALERT_SUBJECT_TYPES.TEAM, subjectId: "a/b?c" }))
       .toBe(`${ADMIN_TEAMS_PATH}/${encodeURIComponent("a/b?c")}`);
+  });
+});
+
+describe("selectAlertSeverity", () => {
+  const kinds = Object.keys(ADMIN_ALERT_KINDS) as AdminAlertKind[];
+  const senderKinds = kinds.filter((kind) => "severityFromSender" in ADMIN_ALERT_KINDS[kind]);
+  const fixedKinds = kinds.filter((kind) => !("severityFromSender" in ADMIN_ALERT_KINDS[kind]));
+
+  test("a fixed kind keeps its registry severity, whatever the caller sends", () => {
+    for (const kind of fixedKinds) {
+      for (const severity of Object.values(ADMIN_ALERT_SEVERITIES)) {
+        expect(selectAlertSeverity({ kind, severity })).toBe(ADMIN_ALERT_KINDS[kind].severity);
+      }
+    }
+  });
+
+  test("a sender kind takes the sender severity, and falls back to the registry", () => {
+    for (const kind of senderKinds) {
+      for (const severity of Object.values(ADMIN_ALERT_SEVERITIES)) {
+        expect(selectAlertSeverity({ kind, severity })).toBe(severity);
+      }
+      expect(selectAlertSeverity({ kind })).toBe(ADMIN_ALERT_KINDS[kind].severity);
+    }
   });
 });
 
@@ -191,13 +222,15 @@ describe("formatUnreadBadgeCount", () => {
 });
 
 describe("ADMIN_ALERT_KINDS", () => {
-  test("gives every kind a known severity and subject type", () => {
+  test("gives every kind a known severity, subject type, and source", () => {
     const severities: ReadonlySet<string> = new Set(Object.values(ADMIN_ALERT_SEVERITIES));
     const subjectTypes: ReadonlySet<string> = new Set(Object.values(ADMIN_ALERT_SUBJECT_TYPES));
+    const sources: ReadonlySet<string> = new Set(Object.values(ADMIN_ALERT_SOURCES));
 
     for (const definition of Object.values(ADMIN_ALERT_KINDS)) {
       expect(severities.has(definition.severity)).toBe(true);
       expect(subjectTypes.has(definition.subjectType)).toBe(true);
+      expect(sources.has(definition.source)).toBe(true);
       expect(definition.title.length).toBeGreaterThan(0);
     }
   });

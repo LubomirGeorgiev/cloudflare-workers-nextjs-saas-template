@@ -5,6 +5,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { imagesOptimizer } from "@vinext/cloudflare/images/images-optimizer";
 import { analyzeBundle } from "./tools/vite-bundle-analyzer.ts";
+import { localCron } from "./tools/local-cron.ts";
 import { openApiDocument } from "./tools/openapi-document.ts";
 import { VINEXT_CACHE_CONFIG } from "./tools/vinext-cache-config.ts";
 import { getSchedulerQueueName } from "./tools/wrangler-config.ts";
@@ -139,6 +140,7 @@ export default defineConfig({
       remoteBindings: process.env.CLOUDFLARE_VITE_FORCE_LOCAL !== "true",
     }),
     tailwindcss(),
+    localCron(),
     ...(process.env.ANALYZE_BUNDLE ? [analyzeBundle()] : []),
   ],
 });

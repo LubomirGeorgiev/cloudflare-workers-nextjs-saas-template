@@ -36,7 +36,7 @@ import {
 import { I18N_ENABLED } from "./src/constants";
 import { isDefaultLocaleCardPathname, stripLocalePrefix } from "./src/i18n/locale-prefix";
 import { shouldLocalizePathname } from "./src/i18n/localized-paths";
-import { ADMIN_SCOPE_NAMES } from "./src/lib/api/admin-scopes";
+import { ADMIN_OPERATOR_SCOPE_NAMES } from "./src/lib/api/admin-scopes";
 import { mayBeStoredHtmlPage } from "./src/lib/edge/edge-html-cache-prefilter";
 import { isCmsImageSource } from "./src/utils/cms-image-source";
 import { oauthCoreOptions } from "./src/lib/oauth/provider-config";
@@ -283,7 +283,7 @@ function internalResourceMetadata(resourcePath: string, origin: string): Respons
   return Response.json({
     resource: `${origin}${resourcePath}`,
     authorization_servers: [origin],
-    scopes_supported: [...ADMIN_SCOPE_NAMES],
+    scopes_supported: [...ADMIN_OPERATOR_SCOPE_NAMES],
     bearer_methods_supported: ["header"],
   });
 }
@@ -301,7 +301,7 @@ function withInternalBearerChallenge({
   const headers = new Headers(response.headers);
   headers.set(
     "www-authenticate",
-    `Bearer realm="OAuth", resource_metadata="${origin}${OAUTH_PROTECTED_RESOURCE_PATH}${pathname}", scope="${ADMIN_SCOPE_NAMES.join(" ")}"`,
+    `Bearer realm="OAuth", resource_metadata="${origin}${OAUTH_PROTECTED_RESOURCE_PATH}${pathname}", scope="${ADMIN_OPERATOR_SCOPE_NAMES.join(" ")}"`,
   );
 
   return new Response(response.body, {

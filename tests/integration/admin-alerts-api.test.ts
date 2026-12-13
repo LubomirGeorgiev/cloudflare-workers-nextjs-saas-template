@@ -17,17 +17,26 @@ import { adminApiApp } from "@/api/admin";
 import { adminApiDocument } from "@/api/admin/generated-document";
 import { ADMIN_MCP_PATH } from "@/constants";
 import { getDB } from "@/db";
-import { adminAlertTable, apiKeyTable, userTable } from "@/db/schema";
+import { adminAlertCommentTable, adminAlertTable, apiKeyTable, userTable } from "@/db/schema";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
   ADMIN_ALERT_KINDS,
   ADMIN_ALERT_SEVERITIES,
+  ADMIN_ALERT_SOURCES,
+  type AdminAlertDetails,
   type AdminAlertKind,
   type AdminAlertSeverity,
+  type AdminAlertSource,
 } from "@/lib/admin-alerts/alert-kinds";
+import {
+  ADMIN_ALERT_COMMENT_FILTERS,
+  ADMIN_ALERT_LAST_SEEN_WINDOWS,
+  ADMIN_ALERT_SEARCH_MAX_LENGTH,
+} from "@/lib/admin-alerts/alert-list-filter";
 import {
   ADMIN_ALERT_BULK_READ_TARGETS,
   buildAlertDedupeKey,
+  selectAdminAlertPath,
   selectAlertHref,
 } from "@/lib/admin-alerts/alert-rules";
 import { recordAdminAlert } from "@/lib/admin-alerts/record-admin-alert";
@@ -69,8 +78,14 @@ const unreadCountPath = toolFor("adminCountUnreadAlerts").path;
 const markReadPathTemplate = toolFor("adminMarkAlertRead").path;
 const readAllPath = toolFor("adminMarkAllAlertsRead").path;
 
-const READ_TOOL_IDS = ["adminListAlerts", "adminCountUnreadAlerts"];
-const WRITE_TOOL_IDS = ["adminMarkAlertRead", "adminMarkAllAlertsRead"];
+const READ_TOOL_IDS = ["adminListAlerts", "adminCountUnreadAlerts", "adminGetAlert", "adminListAlertComments"];
+const WRITE_TOOL_IDS = [
+  "adminMarkAlertRead",
+  "adminMarkAllAlertsRead",
+  "adminAddAlertComment",
+  "adminEditAlertComment",
+  "adminDeleteAlertComment",
+];
 
 // The store logs one line per alert by design; the tests do not need it on the console.
 vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -86,6 +101,7 @@ interface AlertBody {
   teamId: string | null;
   readAt: string | null;
   adminUrl: string;
+  alertUrl: string;
 }
 
 interface ResponseBody {
@@ -103,6 +119,16 @@ let seq = 0;
 function uid(prefix: string): string {
   seq += 1;
   return `${prefix}_${Date.now().toString(36)}_${seq}`;
+}
+
+function kindWithSource(source: AdminAlertSource): AdminAlertKind {
+  const kind = KINDS.find((candidate) => ADMIN_ALERT_KINDS[candidate].source === source);
+
+  if (!kind) {
+    throw new Error(`No kind has the source ${source}`);
+  }
+
+  return kind;
 }
 
 function kindWithSeverity(severity: AdminAlertSeverity): AdminAlertKind | undefined {
@@ -143,9 +169,9 @@ async function seedKey({
   return { secret: generated.secret, userId };
 }
 
-async function seedAlert(kind: AdminAlertKind, teamId?: string): Promise<string> {
+async function seedAlert(kind: AdminAlertKind, teamId?: string, details?: AdminAlertDetails): Promise<string> {
   const subjectId = uid("subj");
-  await recordAdminAlert({ kind, subjectId, teamId });
+  await recordAdminAlert({ kind, subjectId, teamId, details });
 
   const [row] = await db
     .select({ id: adminAlertTable.id })
@@ -193,11 +219,16 @@ async function send({
   return { status: response.status, body: (await response.json()) as ResponseBody };
 }
 
-test("the four alert operations are admin MCP tools with the alert scopes", () => {
+test("the alert operations are admin MCP tools with the alert scopes", () => {
   expect(toolFor("adminListAlerts")).toMatchObject({ method: "GET", scope: READ_SCOPE });
   expect(toolFor("adminCountUnreadAlerts")).toMatchObject({ method: "GET", scope: READ_SCOPE });
+  expect(toolFor("adminGetAlert")).toMatchObject({ method: "GET", scope: READ_SCOPE });
+  expect(toolFor("adminListAlertComments")).toMatchObject({ method: "GET", scope: READ_SCOPE });
   expect(toolFor("adminMarkAlertRead")).toMatchObject({ method: "POST", scope: WRITE_SCOPE });
   expect(toolFor("adminMarkAllAlertsRead")).toMatchObject({ method: "POST", scope: WRITE_SCOPE });
+  expect(toolFor("adminAddAlertComment")).toMatchObject({ method: "POST", scope: WRITE_SCOPE });
+  expect(toolFor("adminEditAlertComment")).toMatchObject({ method: "PATCH", scope: WRITE_SCOPE });
+  expect(toolFor("adminDeleteAlertComment")).toMatchObject({ method: "DELETE", scope: WRITE_SCOPE });
 });
 
 test.runIf(HAS_BOTH_SEVERITIES)("the list filters on severity and state, and links each subject", async () => {
@@ -226,6 +257,7 @@ test.runIf(HAS_BOTH_SEVERITIES)("the list filters on severity and state, and lin
     severity: ADMIN_ALERT_SEVERITIES.ERROR,
     title: ADMIN_ALERT_KINDS[ERROR_KIND as AdminAlertKind].title,
     readAt: null,
+    alertUrl: absoluteLocalizedUrl({ pathname: selectAdminAlertPath(errorId), locale: DEFAULT_LOCALE }),
     adminUrl: absoluteLocalizedUrl({
       pathname: selectAlertHref({
         subjectType: ADMIN_ALERT_KINDS[ERROR_KIND as AdminAlertKind].subjectType,
@@ -252,6 +284,74 @@ test("the list filters on the team", async () => {
   expect(response.status).toBe(200);
   expect(response.body.alerts?.map((alert) => alert.id)).toEqual([teamAlertId]);
   expect(response.body.alerts?.[0]?.teamId).toBe(teamId);
+});
+
+test("the list takes the source, kind, subject, comment, last seen, and search filters", async () => {
+  const { secret, userId } = await seedKey({ scopes: [READ_SCOPE] });
+  const run = uid("run");
+  const internalKind = kindWithSource(ADMIN_ALERT_SOURCES.INTERNAL);
+  const externalKind = kindWithSource(ADMIN_ALERT_SOURCES.EXTERNAL);
+  const internalId = await seedAlert(internalKind, undefined, { run });
+  const externalId = await seedAlert(externalKind, undefined, { run });
+  await db.insert(adminAlertCommentTable).values({
+    alertId: externalId,
+    userId,
+    body: `@[${userId}] ${run}`,
+    mentionedUserIds: [userId],
+  });
+  const [external] = await db
+    .select({ subjectId: adminAlertTable.subjectId })
+    .from(adminAlertTable)
+    .where(eq(adminAlertTable.id, externalId));
+
+  const ids = async (query: Record<string, string>) => {
+    const response = await send({
+      method: "GET",
+      path: `${listPath}?${new URLSearchParams({ q: run, limit: "100", ...query }).toString()}`,
+      secret,
+    });
+
+    expect(response.status).toBe(200);
+    return response.body.alerts?.map((alert) => alert.id) ?? [];
+  };
+
+  expect((await ids({})).toSorted()).toEqual([internalId, externalId].toSorted());
+  expect(await ids({ source: ADMIN_ALERT_SOURCES.EXTERNAL })).toEqual([externalId]);
+  expect(await ids({ kind: internalKind })).toEqual([internalId]);
+  expect(await ids({ subjectId: external?.subjectId ?? "" })).toEqual([externalId]);
+  // "Me" is the user of the credential.
+  expect(await ids({ comments: ADMIN_ALERT_COMMENT_FILTERS.MENTIONS_ME })).toEqual([externalId]);
+  expect((await ids({ lastSeen: ADMIN_ALERT_LAST_SEEN_WINDOWS.DAY })).toSorted()).toEqual([internalId, externalId].toSorted());
+  expect(await ids({ q: internalId })).toEqual([internalId]);
+});
+
+test("the list refuses a filter value that is not in its contract", async () => {
+  const { secret } = await seedKey({ scopes: [READ_SCOPE] });
+
+  for (const [field, value] of [
+    ["q", "x".repeat(ADMIN_ALERT_SEARCH_MAX_LENGTH + 1)],
+    ["source", "elsewhere"],
+    ["kind", "no_such_kind"],
+    ["comments", "mentions_you"],
+    ["lastSeen", "1y"],
+  ] as const) {
+    const response = await send({ method: "GET", path: `${listPath}?${field}=${value}`, secret });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("INPUT_PARSE_ERROR");
+    expect(response.body.errors?.map((error) => error.pointer)).toContain(`/${field}`);
+  }
+});
+
+test("the list tool and the read-all tool take the new filters as arguments", () => {
+  const filters = ["q", "source", "kind", "subjectId", "comments", "lastSeen"];
+
+  for (const operationId of ["adminListAlerts", "adminMarkAllAlertsRead"]) {
+    const properties = Object.keys(toolFor(operationId).inputSchema.properties ?? {});
+
+    expect(properties).toEqual(expect.arrayContaining(filters));
+  }
+  expect(toolFor("adminMarkAllAlertsRead").inputSchema.required).toEqual(["severity"]);
 });
 
 test("the list pages with a cursor and refuses a limit out of range", async () => {
@@ -390,6 +490,82 @@ test.runIf(HAS_BOTH_SEVERITIES)("read-all needs a target, then marks one severit
   expect(all.body.markedCount).toBeGreaterThanOrEqual(1);
   const afterAll = await readStates([errorId]);
   expect(afterAll[0]?.readByUserId).toBe(userId);
+});
+
+test("read-all takes the list filters in the body, and `mentions_me` means the credential user", async () => {
+  const { secret, userId } = await seedKey({ scopes: [WRITE_SCOPE] });
+  const run = uid("run");
+  const internalKind = kindWithSource(ADMIN_ALERT_SOURCES.INTERNAL);
+  const externalKind = kindWithSource(ADMIN_ALERT_SOURCES.EXTERNAL);
+  const internalId = await seedAlert(internalKind, undefined, { run });
+  const externalId = await seedAlert(externalKind, undefined, { run });
+  await db.insert(adminAlertCommentTable).values({
+    alertId: externalId,
+    userId,
+    body: `@[${userId}] ${run}`,
+    mentionedUserIds: [userId],
+  });
+  const [external] = await db
+    .select({ subjectId: adminAlertTable.subjectId })
+    .from(adminAlertTable)
+    .where(eq(adminAlertTable.id, externalId));
+
+  const filtered = await send({
+    method: "POST",
+    path: readAllPath,
+    secret,
+    body: {
+      severity: ADMIN_ALERT_BULK_READ_TARGETS.ALL,
+      q: `  ${run} `,
+      source: ADMIN_ALERT_SOURCES.EXTERNAL,
+      kind: externalKind,
+      subjectId: external?.subjectId ?? "",
+      comments: ADMIN_ALERT_COMMENT_FILTERS.MENTIONS_ME,
+      lastSeen: ADMIN_ALERT_LAST_SEEN_WINDOWS.DAY,
+    },
+  });
+
+  expect(filtered.status).toBe(200);
+  expect(filtered.body.markedCount).toBe(1);
+  const states = await readStates([internalId, externalId]);
+  expect(states.find((row) => row.id === externalId)?.readByUserId).toBe(userId);
+  expect(states.find((row) => row.id === internalId)?.readAt).toBeNull();
+
+  const rest = await send({
+    method: "POST",
+    path: readAllPath,
+    secret,
+    body: { severity: ADMIN_ALERT_BULK_READ_TARGETS.ALL, q: run },
+  });
+
+  expect(rest.body.markedCount).toBe(1);
+  expect((await readStates([internalId]))[0]?.readAt).not.toBeNull();
+});
+
+test("read-all refuses a filter value that is not in the list contract, and changes nothing", async () => {
+  const { secret } = await seedKey({ scopes: [WRITE_SCOPE] });
+  const [kind] = KINDS;
+  const alertId = await seedAlert(kind);
+
+  for (const [field, value] of [
+    ["q", "x".repeat(ADMIN_ALERT_SEARCH_MAX_LENGTH + 1)],
+    ["source", "elsewhere"],
+    ["kind", "no_such_kind"],
+    ["comments", "mentions_you"],
+    ["lastSeen", "1y"],
+    ["state", "unread"],
+  ] as const) {
+    const response = await send({
+      method: "POST",
+      path: readAllPath,
+      secret,
+      body: { severity: ADMIN_ALERT_BULK_READ_TARGETS.ALL, [field]: value },
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("INPUT_PARSE_ERROR");
+  }
+  expect((await readStates([alertId]))[0]?.readAt).toBeNull();
 });
 
 test("a read key lists and counts, but cannot mark an alert read", async () => {

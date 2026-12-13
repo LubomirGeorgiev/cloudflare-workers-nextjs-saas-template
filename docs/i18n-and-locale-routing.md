@@ -62,7 +62,8 @@ that the route set, which breaks the edge-cached routes in [edge-caching.md](edg
 
 ## Routes outside `app/[locale]/`
 
-Only machine endpoints live outside `app/[locale]/`: `/api/*`, `/markdown/*`, and `/llms.txt`.
+Only machine endpoints live outside `app/[locale]/`: `/api/*`, `/markdown/*`, `/llms.txt`, and
+`/admin.webmanifest`.
 Each needs its segment in `NON_LOCALIZED_PATH_SEGMENTS` in `src/i18n/localized-paths.ts`.
 Otherwise the proxy rewrites the path to a locale route, and the rewrite returns 404.
 `localized-paths.test.ts` walks `src/app/` and fails when a segment is missing.

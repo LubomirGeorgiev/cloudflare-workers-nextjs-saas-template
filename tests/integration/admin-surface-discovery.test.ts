@@ -13,7 +13,7 @@ import {
   MCP_PATH,
   OAUTH_PROTECTED_RESOURCE_PATH,
 } from "@/constants";
-import { ADMIN_SCOPE_NAMES } from "@/lib/api/admin-scopes";
+import { ADMIN_OPERATOR_SCOPE_NAMES, ADMIN_SCOPE_NAMES } from "@/lib/api/admin-scopes";
 import { API_SCOPE_NAMES } from "@/lib/api/scopes";
 
 const innerFetchMock = vi.hoisted(() => vi.fn());
@@ -39,6 +39,7 @@ const INTERNAL_PATHS = [`${ADMIN_API_BASE_PATH}/users`, ADMIN_MCP_PATH];
 // those scopes, completed login, and then met a permanent 403 — because a public scope opens
 // nothing here. The challenge has to name what these endpoints actually accept.
 describe("internal endpoints advertise the internal catalog, never the public one", () => {
+  // The ingest scope is for keys only, so OAuth discovery does not name it.
   test.each(INTERNAL_PATHS)("%s challenges with the internal scopes", async (pathname) => {
     const response = await get(pathname);
     const challenge = response.headers.get("www-authenticate") ?? "";
@@ -46,7 +47,7 @@ describe("internal endpoints advertise the internal catalog, never the public on
     expect(response.status).toBe(401);
     expect(challenge).toContain("resource_metadata");
 
-    for (const scope of ADMIN_SCOPE_NAMES) {
+    for (const scope of ADMIN_OPERATOR_SCOPE_NAMES) {
       expect(challenge).toContain(scope);
     }
     for (const scope of API_SCOPE_NAMES) {
@@ -65,7 +66,7 @@ describe("internal endpoints advertise the internal catalog, never the public on
     };
 
     expect(document.resource).toContain(pathname);
-    expect(document.scopes_supported).toEqual([...ADMIN_SCOPE_NAMES]);
+    expect(document.scopes_supported).toEqual([...ADMIN_OPERATOR_SCOPE_NAMES]);
     expect(document.scopes_supported).not.toContain(API_SCOPE_NAMES[0]);
   });
 });

@@ -226,6 +226,17 @@ settings action, the public REST route, and MCP refuse an internal scope as an u
 `createAdminApiKey` passes `isAdminScope` after it checks the admin role. No REST or MCP operation creates these keys.
 Otherwise an admin credential could extend its own life without a person at a browser.
 
+**The ingest scope is for machine keys only.** `admin:alerts:ingest` lets a machine send alerts
+and heartbeat pings over REST. The rules are in `src/lib/api/admin-scopes.ts`:
+
+- `mixesIngestScope` holds the rule that the ingest scope is the only scope of its key. It uses
+  `mixesExclusiveScope` in `src/lib/api/scopes.ts`, which the key dialog also uses.
+  `createAdminApiKey` refuses a mix, so a leaked machine key can read nothing.
+- `ADMIN_OPERATOR_SCOPE_NAMES` is every internal scope except the ingest scope. OAuth consent, the
+  internal discovery document, the bearer challenge, and `assertAnyAdminPrincipal` use it. So an
+  ingest key cannot open the admin MCP session or read the internal document.
+- The admin MCP server hides each tool with the ingest scope.
+
 `clampAdminScopesForConsent` handles OAuth. It requires a live admin as the consenting user and a
 verified client. The public catalog applies the same verification rule to `api-keys:*` against
 phishing, and these scopes reach every account. An admin can verify the client on the consent screen

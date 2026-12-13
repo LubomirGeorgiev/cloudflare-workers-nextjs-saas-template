@@ -11,7 +11,7 @@ import {
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { listAdminApiKeys } from "@/lib/admin/admin-api-keys";
 import { listAdminOAuthGrants } from "@/lib/admin/admin-oauth-grants";
-import { ADMIN_SCOPES, ADMIN_SCOPE_NAMES, describeAdminScopes } from "@/lib/api/admin-scopes";
+import { ADMIN_ALERTS_INGEST_SCOPE, ADMIN_SCOPES, ADMIN_SCOPE_NAMES, describeAdminScopes } from "@/lib/api/admin-scopes";
 import { formatApiKeyHint } from "@/utils/api-key-format";
 import { requireAdminOrRedirectHome } from "@/utils/auth-redirect";
 import { formatDate } from "@/utils/format-date";
@@ -81,6 +81,7 @@ export default async function AdminApiPage() {
 
         <AdminApiKeysPanel
           scopeOptions={toScopeOptions()}
+          ingestScope={ADMIN_ALERTS_INGEST_SCOPE}
           scopeDescriptions={describeAdminScopes(ADMIN_SCOPE_NAMES)}
           endpoints={{
             rest: `${SITE_URL}${ADMIN_API_BASE_PATH}`,

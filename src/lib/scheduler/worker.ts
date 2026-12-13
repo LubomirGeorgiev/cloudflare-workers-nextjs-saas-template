@@ -6,6 +6,7 @@ import {
 } from "@/constants/retention";
 import { ADMIN_ALERT_DEDUPE_WINDOWS } from "@/lib/admin-alerts/alert-rules";
 import { recordAdminAlert, type RecordAdminAlertParams } from "@/lib/admin-alerts/record-admin-alert";
+import { runAdminAlertPushSweep } from "@/lib/push/alert-push-job";
 import { claimPacedRun } from "@/lib/scheduler/paced-run";
 import { dispatchScheduledJobsToQueue, getSchedulerQueueDelayLimitSeconds } from "@/lib/scheduler/scheduler";
 import { runScheduledJob } from "@/lib/scheduler/job-handlers";
@@ -55,10 +56,12 @@ const MAINTENANCE_OUTCOME = {
 
 // Span values for `app.scheduler.task`, each with the label the failure log has always used.
 const MAINTENANCE_TASK_LABELS = {
+  admin_alert_push_sweep: "admin alert push sweep",
   excess_cms_version_purge: "excess CMS version history purge",
   expired_admin_alert_purge: "expired admin alert purge",
   expired_api_key_purge: "expired API key purge",
   expired_team_invitation_purge: "expired team invitation purge",
+  heartbeat_sweep: "heartbeat sweep",
   oauth_expired_cimd_prune: "OAuth expired CIMD mirror pruning",
   oauth_expired_data_purge: "OAuth expired data purge",
   oauth_maintenance: "OAuth maintenance",
@@ -295,6 +298,24 @@ async function runRetentionMaintenance({ env, now }: { env: Env; now: Date }): P
   });
 }
 
+// Every tick, not paced: a missed heartbeat and a lost push job are both found within 5 minutes.
+// The push job module is already in this graph through `job-handlers.ts`, so only heartbeats is lazy.
+async function runAlertDeliveryMaintenance(now: Date): Promise<void> {
+  await Promise.all([
+    runMaintenanceTask({
+      task: "heartbeat_sweep",
+      run: async () => {
+        const { runHeartbeatSweep } = await import("@/lib/heartbeats/heartbeats");
+        await runHeartbeatSweep({ now });
+      },
+    }),
+    runMaintenanceTask({
+      task: "admin_alert_push_sweep",
+      run: () => runAdminAlertPushSweep({ now }),
+    }),
+  ]);
+}
+
 export async function handleSchedulerCron({
   env,
   now = new Date(),
@@ -312,6 +333,7 @@ export async function handleSchedulerCron({
     runEuWithdrawalMaintenance({ env, now }),
     runOAuthMaintenance({ env, now }),
     runRetentionMaintenance({ env, now }),
+    runAlertDeliveryMaintenance(now),
   ]);
 
   return scheduledJobsCount;
@@ -349,7 +371,7 @@ async function processSchedulerMessage({
       return JOB_OUTCOME.DEFERRED;
     }
 
-    await runScheduledJob(message.body);
+    await runScheduledJob({ ...message.body, attempts: message.attempts });
     message.ack();
     return JOB_OUTCOME.ACKED;
   } catch (error) {
@@ -362,8 +384,9 @@ async function processSchedulerMessage({
     recordSpanException({ span, error });
 
     // Only the last attempt alerts: an earlier failure can still succeed on a retry.
-    if (isLastQueueAttempt(message.attempts)) {
-      await recordAdminAlert(selectFailedJobAlert(message));
+    const failedJobAlert = isLastQueueAttempt(message.attempts) ? selectFailedJobAlert(message) : null;
+    if (failedJobAlert) {
+      await recordAdminAlert(failedJobAlert);
     }
 
     message.retry({
@@ -388,8 +411,14 @@ function getJobSpanAttributes(message: Message<ScheduledQueueMessage>): Record<s
 }
 
 // An email send has no user id in its payload, so its alert is one row for each template and day.
-function selectFailedJobAlert(message: Message<ScheduledQueueMessage>): RecordAdminAlertParams {
+// Null for a push job: its alert would start a new push job, so a push that stays down would feed
+// itself. The log line and the span above still show the failure.
+function selectFailedJobAlert(message: Message<ScheduledQueueMessage>): RecordAdminAlertParams | null {
   const { jobType, emailTemplate } = readJobLabels(message);
+
+  if (jobType === SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH) {
+    return null;
+  }
 
   if (emailTemplate !== null) {
     return {

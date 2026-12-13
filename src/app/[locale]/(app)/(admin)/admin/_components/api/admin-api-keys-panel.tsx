@@ -31,11 +31,14 @@ interface AdminApiKeyRow {
 
 export function AdminApiKeysPanel({
   scopeOptions,
+  ingestScope,
   endpoints,
   keys,
   scopeDescriptions,
 }: {
   scopeOptions: ScopeOption[];
+  /** The machine scope that must be the only scope of its key. */
+  ingestScope: string;
   endpoints: AdminApiEndpoints;
   keys: AdminApiKeyRow[];
   /** Internal scope copy, resolved on the server; the catalog is `server-only`. */
@@ -66,7 +69,7 @@ export function AdminApiKeysPanel({
             the card below.
           </CardDescription>
         </div>
-        <CreateAdminApiKeyDialog scopeOptions={scopeOptions} endpoints={endpoints} />
+        <CreateAdminApiKeyDialog scopeOptions={scopeOptions} ingestScope={ingestScope} endpoints={endpoints} />
       </CardHeader>
       <CardContent>
         {keys.length === 0 ? (

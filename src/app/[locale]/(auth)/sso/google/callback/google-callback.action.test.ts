@@ -14,7 +14,7 @@ const {
   createAndStoreSessionMock,
   createSessionUnlessBannedMock,
   deleteAllSessionsMock,
-  deletePasskeysWhereMock,
+  deleteMock,
   findUserMock,
   getNewAccountLocaleMock,
   insertValuesMock,
@@ -38,7 +38,7 @@ const {
     createAndStoreSessionMock: vi.fn(),
     createSessionUnlessBannedMock: vi.fn(),
     deleteAllSessionsMock: vi.fn(async () => undefined),
-    deletePasskeysWhereMock: vi.fn(),
+    deleteMock: vi.fn((table: unknown) => ({ where: () => ({ table }) })),
     findUserMock: vi.fn(),
     getNewAccountLocaleMock: vi.fn(),
     insertValuesMock: vi.fn(() => ({ returning: insertReturning })),
@@ -71,14 +71,16 @@ vi.mock("@/db", () => ({
   getDB: () => ({
     insert: () => ({ values: insertValuesMock }),
     update: () => ({ set: updateSetMock }),
-    delete: () => ({ where: deletePasskeysWhereMock }),
+    delete: deleteMock,
     batch: batchMock,
     query: { userTable: { findFirst: findUserMock } },
   }),
 }));
 
 vi.mock("@/db/schema", () => ({
+  adminNotificationPreferenceTable: { userId: "adminNotificationPreference.userId" },
   passKeyCredentialTable: { userId: "userId" },
+  pushSubscriptionTable: { userId: "pushSubscription.userId" },
   userTable: { id: "id", email: "email" },
 }));
 vi.mock("@/utils/kv-session", () => ({ deleteAllSessionsOfUser: deleteAllSessionsMock }));
@@ -253,7 +255,15 @@ describe("googleSSOCallbackAction", () => {
       passwordHash: null,
       emailVerified: expect.any(Date),
     }));
-    expect(deletePasskeysWhereMock).toHaveBeenCalledTimes(1);
+    // The claim drops the passkeys, the push devices of every channel, and then the admin cleanup
+    // (admin devices and the email choice) of the old claimant, in the same batch.
+    const { adminNotificationPreferenceTable, passKeyCredentialTable, pushSubscriptionTable } = await import("@/db/schema");
+    expect(deleteMock.mock.calls.map(([table]) => table)).toEqual([
+      passKeyCredentialTable,
+      pushSubscriptionTable,
+      pushSubscriptionTable,
+      adminNotificationPreferenceTable,
+    ]);
     expect(batchMock).toHaveBeenCalledTimes(1);
 
     // The revoke after the batch is the one that a session written before the claim cannot outlive.

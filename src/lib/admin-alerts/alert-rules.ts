@@ -1,4 +1,7 @@
 import {
+  ADMIN_ALERTS_PATH,
+  ADMIN_API_DOCS_PATH,
+  ADMIN_HEARTBEATS_PATH,
   ADMIN_JOBS_PATH,
   ADMIN_SYSTEM_PATH,
   ADMIN_TEAMS_PATH,
@@ -13,6 +16,7 @@ import {
   type AdminAlertKind,
   type AdminAlertSeverity,
   type AdminAlertSubjectType,
+  isAdminAlertKind,
 } from "@/lib/admin-alerts/alert-kinds";
 
 /** A read alert is deleted when its last occurrence is older than this. */
@@ -97,11 +101,14 @@ export function selectAlertHref({
   return SUBJECT_HREFS[subjectType](subjectId);
 }
 
+/** The page of one alert, without a locale prefix. The id stays the same when the alert reopens. */
+export function selectAdminAlertPath(alertId: string): string {
+  return `${ADMIN_ALERTS_PATH}/${encodeURIComponent(alertId)}`;
+}
+
 /** The English title of a kind. A stored kind that the registry no longer has shows as itself. */
 export function selectAlertTitle(kind: string): string {
-  return Object.hasOwn(ADMIN_ALERT_KINDS, kind)
-    ? ADMIN_ALERT_KINDS[kind as AdminAlertKind].title
-    : kind;
+  return isAdminAlertKind(kind) ? ADMIN_ALERT_KINDS[kind].title : kind;
 }
 
 /** The retention rule. A row is expired when its `lastSeenAt` is before the cutoff for its state. */
@@ -110,6 +117,22 @@ export function selectExpiredAlertCutoffs({ now }: { now: Date }): AdminAlertExp
     readBefore: new Date(now.getTime() - READ_ADMIN_ALERT_RETENTION_DAYS * DAY_IN_MS),
     unreadWarningBefore: new Date(now.getTime() - UNREAD_WARNING_ADMIN_ALERT_RETENTION_DAYS * DAY_IN_MS),
   };
+}
+
+/**
+ * The severity of one row. A sender severity counts only for a kind marked `severityFromSender`,
+ * so a wrong caller cannot turn an internal warning into an error.
+ */
+export function selectAlertSeverity({
+  kind,
+  severity,
+}: {
+  kind: AdminAlertKind;
+  severity?: AdminAlertSeverity;
+}): AdminAlertSeverity {
+  const definition: { severity: AdminAlertSeverity; severityFromSender?: true } = ADMIN_ALERT_KINDS[kind];
+
+  return definition.severityFromSender && severity ? severity : definition.severity;
 }
 
 /** Keeps finite numbers and short codes, up to a fixed count. Returns null when nothing is left. */
@@ -192,6 +215,9 @@ const SUBJECT_HREFS = {
   user: (subjectId) => subjectId ? `${ADMIN_USERS_PATH}/${encodeURIComponent(subjectId)}` : ADMIN_USERS_LIST_PATH,
   scheduled_job: () => ADMIN_JOBS_PATH,
   system: () => ADMIN_SYSTEM_PATH,
+  // The ingest key is listed with the other internal keys on the API page.
+  ingest_key: () => ADMIN_API_DOCS_PATH,
+  heartbeat_check: () => ADMIN_HEARTBEATS_PATH,
 } satisfies Record<AdminAlertSubjectType, (subjectId: string | null) => string>;
 
 export type AdminAlertDedupeWindow =

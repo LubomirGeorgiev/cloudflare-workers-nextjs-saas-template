@@ -5,6 +5,7 @@ import { useTranslations } from "@/i18n/client";
 
 import { Button } from "@/components/ui/button";
 import { FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { isScopeLocked, selectAllScopes, toggleScopeSelection } from "@/components/api-keys/scope-selection";
 import { API_SCOPES, API_SCOPE_NAMES, scopesForAudience, type ApiScope } from "@/lib/api/scopes";
 import { cn } from "@/lib/utils";
 
@@ -45,25 +46,25 @@ export function ScopePicker<Scope extends string>({
   selectedScopes,
   onChange,
   label,
+  exclusiveScope,
 }: {
   options: readonly ScopeOption<Scope>[];
   selectedScopes: Scope[];
   onChange: (scopes: Scope[]) => void;
   /** Overrides the default label, for a form granting a scope family of its own. */
   label?: string;
+  /** A scope that must be the only scope of its key. While it is selected, the others are locked. */
+  exclusiveScope?: Scope;
 }) {
   const t = useTranslations("Client.Settings.ApiKeys");
 
   function toggleScope(scope: Scope): void {
-    onChange(
-      selectedScopes.includes(scope)
-        ? selectedScopes.filter((value) => value !== scope)
-        : [...selectedScopes, scope],
-    );
+    onChange(toggleScopeSelection({ selected: selectedScopes, scope, exclusiveScope }));
   }
 
+  const bulkScopes = selectAllScopes({ options: options.map((option) => option.name), exclusiveScope });
   // One control, both directions: the label follows what pressing it would do.
-  const areAllSelected = selectedScopes.length === options.length;
+  const areAllSelected = bulkScopes.every((scope) => selectedScopes.includes(scope));
 
   return (
     <FormItem>
@@ -81,7 +82,7 @@ export function ScopePicker<Scope extends string>({
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-xs"
-            onClick={() => onChange(areAllSelected ? [] : options.map((option) => option.name))}
+            onClick={() => onChange(areAllSelected ? [] : bulkScopes)}
           >
             {areAllSelected ? t("clearAllScopes") : t("selectAllScopes")}
           </Button>
@@ -94,6 +95,7 @@ export function ScopePicker<Scope extends string>({
             scope={option.name}
             description={option.description}
             isSelected={selectedScopes.includes(option.name)}
+            isLocked={isScopeLocked({ selected: selectedScopes, scope: option.name, exclusiveScope })}
             onToggle={() => toggleScope(option.name)}
           />
         ))}
@@ -107,21 +109,24 @@ function ScopeToggle({
   scope,
   description,
   isSelected,
+  isLocked,
   onToggle,
 }: {
   scope: string;
   description: string;
   isSelected: boolean;
+  isLocked: boolean;
   onToggle: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onToggle}
+      disabled={isLocked}
       aria-pressed={isSelected}
       className={cn(
-        "flex items-start gap-3 rounded-md border p-2 text-left transition-colors",
-        isSelected ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/60",
+        "flex items-start gap-3 rounded-md border p-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        isSelected ? "border-primary bg-primary/5" : "border-transparent enabled:hover:bg-muted/60",
       )}
     >
       <span

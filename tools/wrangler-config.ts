@@ -2,6 +2,9 @@ import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
 import fs from "node:fs";
 
 interface WranglerConfig {
+  triggers?: {
+    crons?: string[];
+  };
   queues?: {
     producers?: Array<{
       binding?: string;
@@ -39,4 +42,9 @@ export function getSchedulerQueueName(): string {
   }
 
   return queueName;
+}
+
+/** The top-level Cron Triggers. Each runs the Worker's `scheduled()` handler. */
+export function getCronTriggers(): string[] {
+  return parseWranglerConfig().triggers?.crons ?? [];
 }

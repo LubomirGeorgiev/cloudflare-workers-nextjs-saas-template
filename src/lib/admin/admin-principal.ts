@@ -5,7 +5,7 @@ import { getDB } from "@/db";
 import { ActionError } from "@/lib/action-error";
 import { isBanned } from "@/lib/account/ban";
 import { hasScope, requirePrincipal, type ApiPrincipal } from "@/lib/api/principal";
-import { ADMIN_SCOPE_NAMES, isAdminScope, type AdminScope } from "@/lib/api/admin-scopes";
+import { ADMIN_OPERATOR_SCOPE_NAMES, isAdminOperatorScope, type AdminScope } from "@/lib/api/admin-scopes";
 
 // Authorization for the internal admin API and MCP. The credential must have the operation's
 // `admin:*` scope, and the account must be an admin now. The role comes from D1 on each request,
@@ -19,10 +19,10 @@ function missingAdminScopeDetail(scope: AdminScope): string {
   return `This credential is missing the required scope: ${scope}.`;
 }
 
-// The entry points that admit any internal scope name the whole set, because no single scope is
+// The entry points that admit any operator scope name the whole set, because no single scope is
 // the required one there.
 const MISSING_ANY_ADMIN_SCOPE_DETAIL =
-  `This credential is missing a required scope: one of ${ADMIN_SCOPE_NAMES.join(", ")}.`;
+  `This credential is missing a required scope: one of ${ADMIN_OPERATOR_SCOPE_NAMES.join(", ")}.`;
 
 /**
  * Read the role from D1, not from `principal.user.role`, which comes from a KV snapshot with a TTL.
@@ -34,9 +34,14 @@ export async function isLiveAdmin(userId: string): Promise<boolean> {
     columns: { role: true, bannedAt: true },
   });
 
+  return user !== undefined && isLiveAdminUser(user);
+}
+
+/** The rule of `isLiveAdmin` for a row that a caller already read, such as one query for many users. */
+export function isLiveAdminUser(user: { role: string; bannedAt: Date | null }): boolean {
   // The ban is read from the same row as the role, so it costs nothing extra. Banning an admin is
   // refused anyway (staff demote first), which makes this the repair for a direct database ban.
-  return user?.role === ROLES_ENUM.ADMIN && !isBanned(user);
+  return user.role === ROLES_ENUM.ADMIN && !isBanned(user);
 }
 
 /**
@@ -87,9 +92,9 @@ export async function assertAdminPrincipal({
 }
 
 /**
- * Guard for the entry points that admit any internal scope: the MCP session and the internal
+ * Guard for the entry points that admit any operator scope: the MCP session and the internal
  * document. Not `admin:read` specifically, because several operations declare `admin:write` alone,
- * so a write-only credential exists and must pass here.
+ * so a write-only credential exists and must pass here. An ingest-only key does not pass.
  */
 export async function assertAnyAdminPrincipal({
   principal,
@@ -99,7 +104,7 @@ export async function assertAnyAdminPrincipal({
 }): Promise<ApiPrincipal> {
   const caller = await assertLiveAdminPrincipal({ principal });
 
-  if (!caller.scopes.some(isAdminScope)) {
+  if (!caller.scopes.some(isAdminOperatorScope)) {
     throw new ActionError("FORBIDDEN", MISSING_ANY_ADMIN_SCOPE_DETAIL);
   }
 

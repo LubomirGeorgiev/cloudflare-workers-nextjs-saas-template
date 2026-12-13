@@ -6,7 +6,9 @@ import { OAUTH_AUTHORIZE_PATH, SITE_URL } from "@/constants";
 import {
   clampAdminScopesForConsent,
   describeAdminScopes,
+  isAdminOperatorScope,
   isAdminScope,
+  isIngestScope,
   requestedAdminScopes,
   type AdminScope,
   type GrantedScope,
@@ -134,8 +136,7 @@ export async function resolveConsentRequest({
     droppedScopes,
     droppedScopeGroups: groupDroppedScopes({ droppedScopes, isAdmin }),
     adminScopeDescriptions: describeAdminScopes(askedForAdminScopes),
-    adminScopesToVerify:
-      isAdmin && !isVerified && askedForAdminScopes.length > 0 ? askedForAdminScopes : null,
+    adminScopesToVerify: selectAdminScopesToVerify({ askedForAdminScopes, isAdmin, isVerified }),
     redirectHost: hostOf(authRequest.redirectUri),
     cimdHost: isCimdClientId(authRequest.clientId) ? hostOf(authRequest.clientId) : null,
     clientId: authRequest.clientId,
@@ -152,11 +153,19 @@ export function groupDroppedScopes({
   droppedScopes: string[];
   isAdmin: boolean;
 }): DroppedScopeGroups {
-  const groups: DroppedScopeGroups = { unverifiedPublic: [], unverifiedAdmin: [], adminOnly: [], unknown: [] };
+  const groups: DroppedScopeGroups = {
+    unverifiedPublic: [],
+    unverifiedAdmin: [],
+    adminOnly: [],
+    apiKeyOnly: [],
+    unknown: [],
+  };
 
   for (const scope of droppedScopes) {
     if (isApiScope(scope)) {
       groups.unverifiedPublic.push(scope);
+    } else if (isIngestScope(scope) && isAdmin) {
+      groups.apiKeyOnly.push(scope);
     } else if (isAdminScope(scope)) {
       (isAdmin ? groups.unverifiedAdmin : groups.adminOnly).push(scope);
     } else {
@@ -165,6 +174,21 @@ export function groupDroppedScopes({
   }
 
   return groups;
+}
+
+// Verification unlocks only the scopes that OAuth can grant. The ingest scope stays dropped.
+function selectAdminScopesToVerify({
+  askedForAdminScopes,
+  isAdmin,
+  isVerified,
+}: {
+  askedForAdminScopes: AdminScope[];
+  isAdmin: boolean;
+  isVerified: boolean;
+}): AdminScope[] | null {
+  const grantable = askedForAdminScopes.filter(isAdminOperatorScope);
+
+  return isAdmin && !isVerified && grantable.length > 0 ? grantable : null;
 }
 
 // The only write on the consent path, so rendering or denying the screen never mirrors a client.
@@ -226,6 +250,8 @@ export interface DroppedScopeGroups {
   unverifiedAdmin: string[];
   /** Internal scopes that only an admin can grant. No API key can hold them. */
   adminOnly: string[];
+  /** Internal scopes that only an admin API key can hold, never an OAuth grant. Shown to admins only. */
+  apiKeyOnly: string[];
   /** Names that no scope catalog knows. */
   unknown: string[];
 }

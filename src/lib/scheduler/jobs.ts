@@ -1,8 +1,12 @@
 import { maxString, trimmedString, v } from "@/lib/validation";
 import { cmsNavigationKeys } from "@/../cms.config";
-import { BAN_REASON_MAX_LENGTH, NAME_MAX_LENGTH, SLUG_MAX_LENGTH, TEAM_NAME_MAX_LENGTH } from "@/constants";
+import { BAN_REASON_MAX_LENGTH, ID_MAX_LENGTH, NAME_MAX_LENGTH, SLUG_MAX_LENGTH, TEAM_NAME_MAX_LENGTH } from "@/constants";
 import { CONSENT_TEXT_MAX_LENGTH, WITHDRAWAL_REFUND_KINDS } from "@/constants/eu-withdrawal";
 import { DEFAULT_LOCALE, LOCALES } from "@/i18n/config";
+import {
+  ADMIN_ALERT_COMMENT_EVENTS,
+  ADMIN_ALERT_COMMENT_MENTIONS_MAX,
+} from "@/lib/admin-alerts/alert-comment-rules";
 import {
   CMS_ENTRY_CHANGE_VALUES,
   CMS_ENTRY_CHANGES,
@@ -10,6 +14,8 @@ import {
 } from "@/lib/cms/cms-invalidation-scopes";
 
 export const SCHEDULED_JOB_TYPES = {
+  ADMIN_ALERT_PUSH: "admin-alert.push",
+  ADMIN_ALERT_COMMENT_NOTIFY: "admin-alert-comment.notify",
   BILLING_CANCEL_SUBSCRIPTION: "billing.cancel-subscription",
   BILLING_EU_WITHDRAWAL_RESUME: "billing.eu-withdrawal-resume",
   CMS_PUBLISH_ENTRY: "cms.publish-entry",
@@ -35,6 +41,10 @@ export const EMAIL_TEMPLATE_TYPES = {
   ORDER_CONFIRMATION: "order-confirmation",
   // The EU withdrawal receipt, sent to the user who withdrew.
   WITHDRAWAL_RECEIPT: "withdrawal-receipt",
+  // An error admin alert, sent to each live admin who opted in (src/lib/push/alert-push-job.ts).
+  ADMIN_ALERT: "admin-alert",
+  // A comment that mentions an admin or follows their comment (src/lib/push/alert-comment-notify-job.ts).
+  ADMIN_ALERT_COMMENT: "admin-alert-comment",
 } as const;
 
 const nonEmptyString = v.pipe(v.string(), v.minLength(1));
@@ -98,6 +108,31 @@ export const cmsRepurgeJobPayloadSchema = v.pipe(
 // Input form: a later message of a split write carries no navigations or scopes.
 type CmsRepurgeJobPayload = v.InferInput<typeof cmsRepurgeJobPayloadSchema>;
 export type CmsRepurgeTarget = v.InferOutput<typeof cmsRepurgeJobPayloadSchema>;
+
+// The Web Push of one alert occurrence. `deliveryVersion` is the enqueue time in whole seconds:
+// the job writes it to `pushedAt` as its claim (src/lib/push/alert-push-job.ts).
+export const adminAlertPushJobPayloadSchema = v.object({
+  alertId: v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH)),
+  deliveryVersion: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+type AdminAlertPushJobPayload = v.InferOutput<typeof adminAlertPushJobPayloadSchema>;
+
+// The notifications about one comment. Ids only: the job loads the comment and the recipients at
+// send time. `addedMentionIds` is for an edit: only the mentions that the edit added.
+export const adminAlertCommentNotifyJobPayloadSchema = v.object({
+  commentId: v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH)),
+  event: v.picklist(Object.values(ADMIN_ALERT_COMMENT_EVENTS)),
+  addedMentionIds: v.optional(
+    v.pipe(
+      v.array(v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH))),
+      v.maxLength(ADMIN_ALERT_COMMENT_MENTIONS_MAX),
+    ),
+    [],
+  ),
+  // The enqueue time in whole seconds. The email dedupe key holds it.
+  deliveryVersion: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+type AdminAlertCommentNotifyJobPayload = v.InferOutput<typeof adminAlertCommentNotifyJobPayloadSchema>;
 
 export const teamSessionsRefreshJobPayloadSchema = v.object({
   teamId: nonEmptyString,
@@ -245,6 +280,34 @@ const withdrawalReceiptEmailJobPayloadSchema = v.object({
   }),
 });
 
+// Room for an alert title and its push summary: the severity, the title, and one short code. Also
+// for the one line of a comment notification (`buildCommentNotificationText`).
+const ADMIN_ALERT_EMAIL_TEXT_MAX_LENGTH = 256;
+const adminAlertIdSchema = v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH));
+
+// No `locale`: the admin panel is English-only staff tooling, so this email is English too. A user
+// id, not an address: the email job checks the recipient again at send time.
+const adminAlertEmailJobPayloadSchema = v.object({
+  userId: v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH)),
+  template: v.literal(EMAIL_TEMPLATE_TYPES.ADMIN_ALERT),
+  data: v.object({
+    // The link goes to the page of this alert.
+    alertId: adminAlertIdSchema,
+    title: trimmedString({ min: 1, max: ADMIN_ALERT_EMAIL_TEXT_MAX_LENGTH }),
+    summary: trimmedString({ min: 1, max: ADMIN_ALERT_EMAIL_TEXT_MAX_LENGTH }),
+  }),
+});
+
+// The same rules as the alert email. The summary names the author and the alert, never the comment.
+const adminAlertCommentEmailJobPayloadSchema = v.object({
+  userId: v.pipe(nonEmptyString, v.maxLength(ID_MAX_LENGTH)),
+  template: v.literal(EMAIL_TEMPLATE_TYPES.ADMIN_ALERT_COMMENT),
+  data: v.object({
+    alertId: adminAlertIdSchema,
+    summary: trimmedString({ min: 1, max: ADMIN_ALERT_EMAIL_TEXT_MAX_LENGTH }),
+  }),
+});
+
 export const emailSendJobPayloadSchema = v.union([
   passwordResetEmailJobPayloadSchema,
   emailVerificationJobPayloadSchema,
@@ -254,11 +317,15 @@ export const emailSendJobPayloadSchema = v.union([
   paymentStatusEmailJobPayloadSchema,
   orderConfirmationEmailJobPayloadSchema,
   withdrawalReceiptEmailJobPayloadSchema,
+  adminAlertEmailJobPayloadSchema,
+  adminAlertCommentEmailJobPayloadSchema,
 ]);
 
 export type EmailSendJobPayload = v.InferOutput<typeof emailSendJobPayloadSchema>;
 
 interface ScheduledJobPayloadByType {
+  [SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH]: AdminAlertPushJobPayload;
+  [SCHEDULED_JOB_TYPES.ADMIN_ALERT_COMMENT_NOTIFY]: AdminAlertCommentNotifyJobPayload;
   [SCHEDULED_JOB_TYPES.BILLING_CANCEL_SUBSCRIPTION]: BillingCancelSubscriptionJobPayload;
   [SCHEDULED_JOB_TYPES.BILLING_EU_WITHDRAWAL_RESUME]: BillingEuWithdrawalResumeJobPayload;
   [SCHEDULED_JOB_TYPES.CMS_PUBLISH_ENTRY]: CmsPublishEntryJobPayload;
@@ -274,8 +341,8 @@ type ScheduledQueueMessageFor<T extends ScheduledJobType> = {
   type: T;
   payload: ScheduledJobPayload<T>;
   runAt: string;
-  // Set when the message comes from a D1 job row. A row can reach the queue twice (`sendPersistedJob`
-  // and the cron), so a handler that must not repeat its work keys on it (`sendEmailJob`).
+  // Set for a D1 job row, which can reach the queue twice (`sendPersistedJob` and the cron), and for
+  // an email that its sender keys. A handler that must not repeat its work keys on it (`sendEmailJob`).
   dedupeKey?: string;
 };
 

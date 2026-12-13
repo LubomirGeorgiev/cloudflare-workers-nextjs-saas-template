@@ -96,19 +96,27 @@ function getCredentialRateLimitKey(principal: ApiPrincipal): string {
   }
 }
 
-export const authedRateLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const quota = await consumeRateLimit({
-    ...RATE_LIMITS.API_AUTHED,
-    userIdentifier: getCredentialRateLimitKey(c.get("principal")),
-  });
+/**
+ * Charges `rateLimit` for the credential of the request, and states that bucket in the quota
+ * headers. A route that adds its own bucket after `authedRateLimit` shows its own bucket.
+ */
+export function credentialRateLimit(rateLimit: ApiRateLimitName): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    const quota = await chargeRateLimit({
+      rateLimit,
+      userIdentifier: getCredentialRateLimitKey(c.get("principal")),
+    });
 
-  // Also published on the context because a handler that throws never returns through this
-  // middleware — the problem+json error handler answers that request and states the quota there.
-  if (quota) {
-    c.set("rateLimitQuota", quota);
-  }
+    // Also published on the context because a handler that throws never returns through this
+    // middleware — the problem+json error handler answers that request and states the quota there.
+    if (quota) {
+      c.set("rateLimitQuota", quota);
+    }
 
-  await next();
+    await next();
 
-  applyRateLimitHeaders({ headers: c.res.headers, quota });
-};
+    applyRateLimitHeaders({ headers: c.res.headers, quota });
+  };
+}
+
+export const authedRateLimit = credentialRateLimit("API_AUTHED");

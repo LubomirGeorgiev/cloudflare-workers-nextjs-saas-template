@@ -98,6 +98,8 @@ export const ADMIN_MCP_PATH = "/mcp/admin";
 // refused with no `WWW-Authenticate` challenge, so reading it still needs staff access rather than
 // the path. Edge-routed in `worker-entrypoint.ts`; the admin panel's reference page links it.
 export const ADMIN_API_OPENAPI_PATH = `${ADMIN_API_BASE_PATH}/openapi.json`;
+// The heartbeat ping route is `<this>/<check name>`. The heartbeats page shows it in a curl line.
+export const ADMIN_API_HEARTBEATS_SEGMENT = "heartbeats";
 // Version of the published API contract, not of the app; it is the OpenAPI `info.version`.
 export const API_VERSION = "1.0.0";
 // RFC 9727. One document naming every API this deployment publishes — the REST API and the MCP
@@ -183,6 +185,8 @@ export const ADMIN_BLOCKED_EMAILS_PATH = "/admin/blocked-emails" satisfies Route
 export const ADMIN_JOBS_PATH = "/admin/jobs" satisfies Route;
 export const ADMIN_ALERTS_PATH = "/admin/alerts" satisfies Route;
 export const ADMIN_SYSTEM_PATH = "/admin/system" satisfies Route;
+export const ADMIN_HEARTBEATS_PATH = "/admin/heartbeats" satisfies Route;
+export const ADMIN_NOTIFICATIONS_PATH = "/admin/notifications" satisfies Route;
 // DeepSeek V4.1 Flash: chat-completions model for CMS SEO descriptions and translation. Needs Workers Paid.
 // Not in the generated AiModels yet, so AI.run takes its untyped overload for unknown model names.
 export const DEFAULT_AI_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017' as const;
@@ -268,6 +272,18 @@ export const NAME_MAX_LENGTH = 255;
 // account holder is sent verbatim. One ceiling for both: they are the same kind of bounded free
 // text, and both ride on a queue payload that has to stay small.
 export const BAN_REASON_MAX_LENGTH = 1000;
+
+// Column and input limits for admin alert ingest, heartbeat checks, and push devices.
+export const INGEST_CODE_MAX_LENGTH = 64;
+// The same limit as an alert code: the name is one segment of the ping URL.
+export const HEARTBEAT_NAME_MAX_LENGTH = INGEST_CODE_MAX_LENGTH;
+export const PUSH_ENDPOINT_MAX_LENGTH = 2048;
+// A P-256 public key is 65 bytes (87 base64url characters). The auth secret is 16 bytes (22).
+export const PUSH_P256DH_MAX_LENGTH = 128;
+export const PUSH_AUTH_MAX_LENGTH = 64;
+export const PUSH_DEVICE_NAME_MAX_LENGTH = 64;
+// The longest admin alert comment, with its mention tokens.
+export const ADMIN_ALERT_COMMENT_BODY_MAX_LENGTH = 4000;
 // The most recent ban/unban events the admin card and the internal listing return for one user.
 export const USER_BAN_EVENT_PAGE_SIZE = 20;
 // What staff type into the blocklist form: `spam@example.com`, `*@example.com`, or

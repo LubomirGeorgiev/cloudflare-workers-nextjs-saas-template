@@ -21,9 +21,13 @@ const {
   recordAdminAlertMock,
   recoverStalledWithdrawalsMock,
   renewVerifiedOAuthClientsMock,
+  runAdminAlertPushSweepMock,
+  runHeartbeatSweepMock,
   runScheduledJobMock,
   settleStaleTrialReservationsMock,
 } = vi.hoisted(() => ({
+  runAdminAlertPushSweepMock: vi.fn(),
+  runHeartbeatSweepMock: vi.fn(),
   recordAdminAlertMock: vi.fn(async () => undefined),
   recoverStalledWithdrawalsMock: vi.fn(),
   dispatchScheduledJobsToQueueMock: vi.fn(),
@@ -94,6 +98,10 @@ vi.mock("@/lib/teams/trial-subscription", () => ({
 vi.mock("@/lib/billing/eu-withdrawal-recovery", () => ({
   recoverStalledWithdrawals: recoverStalledWithdrawalsMock,
 }));
+
+vi.mock("@/lib/heartbeats/heartbeats", () => ({ runHeartbeatSweep: runHeartbeatSweepMock }));
+
+vi.mock("@/lib/push/alert-push-job", () => ({ runAdminAlertPushSweep: runAdminAlertPushSweepMock }));
 
 const BILLING_ENV_KEYS = [
   "STRIPE_SECRET_KEY",
@@ -236,6 +244,33 @@ describe("scheduler worker", () => {
     expect(renewVerifiedOAuthClientsMock).toHaveBeenCalledWith(now);
     expect(dispatchScheduledJobsToQueueMock).toHaveBeenCalledWith({ queue, now });
     expect(settleStaleTrialReservationsMock).not.toHaveBeenCalled();
+  });
+
+  // Not paced: a missed heartbeat and a lost push job must both show within one tick.
+  test("cron runs the heartbeat and push sweeps on every tick", async () => {
+    stubBillingConfigured(false);
+    const now = new Date("2026-05-29T10:00:00.000Z");
+    dispatchScheduledJobsToQueueMock.mockResolvedValue(0);
+
+    const { result } = runCron(now);
+
+    await expect(result).resolves.toBe(0);
+    expect(runHeartbeatSweepMock).toHaveBeenCalledWith({ now });
+    expect(runAdminAlertPushSweepMock).toHaveBeenCalledWith({ now });
+  });
+
+  test("a failed heartbeat sweep does not stop the push sweep", async () => {
+    stubBillingConfigured(false);
+    const now = new Date("2026-05-29T10:00:00.000Z");
+    dispatchScheduledJobsToQueueMock.mockResolvedValue(0);
+    runHeartbeatSweepMock.mockRejectedValueOnce(new Error("D1 unavailable"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(runCron(now).result).resolves.toBe(0);
+
+    expect(runAdminAlertPushSweepMock).toHaveBeenCalledOnce();
+    expect(errorSpy).toHaveBeenCalledWith("handleSchedulerCron: heartbeat sweep failed", expect.any(Error));
+    errorSpy.mockRestore();
   });
 
   // The 5-minute tick exists for queue dispatch and trial recovery. OAuth sweeps cost two KV list
@@ -419,7 +454,7 @@ describe("scheduler worker", () => {
       messages: [message],
     } as unknown as MessageBatch<ScheduledQueueMessage>);
 
-    expect(runScheduledJobMock).toHaveBeenCalledWith(message.body);
+    expect(runScheduledJobMock).toHaveBeenCalledWith({ ...message.body, attempts: message.attempts });
     expect(message.ack).toHaveBeenCalledOnce();
     expect(message.retry).not.toHaveBeenCalled();
   });
@@ -492,6 +527,32 @@ describe("scheduler worker", () => {
       dedupeWindow: ADMIN_ALERT_DEDUPE_WINDOWS.DAY,
     });
     vi.mocked(console.error).mockRestore();
+  });
+
+  // Its alert would start another push job, so a push that stays down would feed itself.
+  test("a failed push job on its last attempt records no alert, but still logs and records the span", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-29T10:00:00.000Z"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failure = new Error("push failed on every device");
+    const message = createMessage({
+      attempts: QUEUE_MAX_RETRIES + 1,
+      body: { type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH, payload: { alertId: "aal_1", deliveryVersion: 1 } },
+      runAt: new Date("2026-05-29T09:59:59.000Z"),
+    });
+    runScheduledJobMock.mockRejectedValueOnce(failure);
+
+    await handleSchedulerQueue({ messages: [message] } as unknown as MessageBatch<ScheduledQueueMessage>);
+
+    expect(recordAdminAlertMock).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith("Scheduled job failed", expect.objectContaining({
+      type: SCHEDULED_JOB_TYPES.ADMIN_ALERT_PUSH,
+      attempts: QUEUE_MAX_RETRIES + 1,
+    }));
+    const [span] = spansNamed(JOB_SPAN_NAME);
+    expect(span?.attributes[OUTCOME_ATTRIBUTE]).toBe("retried");
+    expect(span?.exceptions).toEqual([failure]);
+    consoleError.mockRestore();
   });
 
   test("the last-attempt rule uses the max_retries of wrangler.jsonc", () => {
