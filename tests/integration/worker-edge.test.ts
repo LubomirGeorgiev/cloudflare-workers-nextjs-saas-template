@@ -694,8 +694,8 @@ describe("worker edge integration", () => {
 
 // ---------------------------------------------------------------------------
 // Stored public HTML. A warm anonymous page request is answered from `caches.default` under a
-// synthetic key, while the visitor's own response keeps the page's `no-store` policy. See
-// docs/edge-caching.md; the gate itself lives in `src/lib/edge/edge-html-cache.ts`.
+// synthetic key, while the visitor's own response keeps the page's `no-store` policy. The
+// gate itself lives in `src/lib/edge/edge-html-cache.ts`.
 // ---------------------------------------------------------------------------
 describe("edge HTML page cache", () => {
   const PAGE_PATH = "/blog";
@@ -782,6 +782,56 @@ describe("edge HTML page cache", () => {
     expect(edgeCacheStatus(hit)).toBe(EDGE_HTML_CACHE_STATUS.HIT);
     expect(innerFetchMock).toHaveBeenCalledOnce();
     await expect(hit.text()).resolves.toBe(PAGE_BODY);
+  });
+
+  test("a render that overlaps a purge is not stored, because it can hold the old data", async () => {
+    innerFetchMock.mockImplementationOnce(async () => {
+      await purgeEdgeHtmlPages({ pathnames: [PAGE_PATH] });
+
+      return htmlPageResponse({ body: "<html><body>Old</body></html>" });
+    });
+
+    await fetchPage(PAGE_PATH);
+    const next = await fetchPage(PAGE_PATH);
+
+    expect(edgeCacheStatus(next)).toBe(EDGE_HTML_CACHE_STATUS.MISS);
+    await expect(next.text()).resolves.toBe(PAGE_BODY);
+    expect(edgeCacheStatus(await fetchPage(PAGE_PATH))).toBe(EDGE_HTML_CACHE_STATUS.HIT);
+  });
+
+  test.each([
+    ["before the render", 1],
+    ["after the store", 2],
+  ])("a failed purge marker read %s serves the page and leaves no stored copy", async (_label, failedRead) => {
+    const edgeCache = (caches as CacheStorage & { default: Cache }).default;
+    const match = edgeCache.match.bind(edgeCache);
+    let markerReads = 0;
+    const matchSpy = vi.spyOn(edgeCache, "match").mockImplementation(async (request) => {
+      if (String(request).includes("/__edge-html-purge/")) {
+        markerReads += 1;
+
+        if (markerReads === failedRead) {
+          throw new Error("cache down");
+        }
+      }
+
+      return match(request);
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const page = await fetchPage(PAGE_PATH);
+
+      expect(page.status).toBe(200);
+      await expect(page.text()).resolves.toBe(PAGE_BODY);
+      expect(markerReads).toBe(failedRead);
+    } finally {
+      matchSpy.mockRestore();
+      consoleError.mockRestore();
+    }
+
+    expect(edgeCacheStatus(await fetchPage(PAGE_PATH))).toBe(EDGE_HTML_CACHE_STATUS.MISS);
+    expect(edgeCacheStatus(await fetchPage(PAGE_PATH))).toBe(EDGE_HTML_CACHE_STATUS.HIT);
   });
 
   test("a hit reports the age of the stored copy, and a miss reports none", async () => {

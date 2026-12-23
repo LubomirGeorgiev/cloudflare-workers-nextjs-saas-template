@@ -404,7 +404,7 @@ async function getThrottleGates() {
 // Stored public HTML. A warm anonymous request for a public page is answered from `caches.default`
 // under a synthetic key, so it never runs the app render. The visitor's own response keeps its
 // `no-store` policy — only the stored copy carries `s-maxage` — which is why a signed-in visitor
-// can never evict it and Workers Caching still stores no page. See docs/edge-caching.md.
+// can never evict it and Workers Caching still stores no page.
 // ---------------------------------------------------------------------------
 // Three states, so nothing downstream re-derives which one it is: the gate refused (`bypass`), the
 // stored copy answered (`hit`), or this request may write one back (`miss`, holding the closure
@@ -475,9 +475,13 @@ async function readEdgeHtmlPageLookup({
     };
   }
 
+  // Starts before the render. A fault here must not fail the page, so it only skips the store.
+  const purgeMarker = cache.readEdgeHtmlPurgeMarker();
+  purgeMarker.catch(() => undefined);
+
   return {
     kind: "miss",
-    store: ({ ctx, response }) => cache.storeEdgeHtmlPage({ ctx, entry, response }),
+    store: ({ ctx, response }) => cache.storeEdgeHtmlPage({ ctx, entry, purgeMarker, response }),
   };
 }
 

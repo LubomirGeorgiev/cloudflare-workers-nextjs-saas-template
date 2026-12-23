@@ -230,7 +230,7 @@ describe("purgeEdgeHtmlPages", () => {
 
   beforeEach(() => {
     servedLocales.single = false;
-    vi.stubGlobal("caches", { default: { delete: deleteMock } });
+    vi.stubGlobal("caches", { default: { delete: deleteMock, put: vi.fn(async () => {}) } });
   });
 
   afterEach(() => {
