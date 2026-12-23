@@ -41,6 +41,46 @@
     "project/no-next-link-in-translatable-pages": "error",
     "project/client-translations-under-client-namespace": "error",
     "project/require-form-method-post": "error",
+    "project/brace-body-on-own-line": "error",
+    "project/kv-put-requires-ttl": "error",
+    "project/no-class-or-enum": "error",
+    "project/no-d1-transaction": "error",
+    "project/no-import-in-loop": "error",
+    "project/refresh-only-next-router": "error",
+    "project/server-only-for-bindings": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "use-intl",
+            "allowTypeImports": true,
+            "message": "Import from `@/i18n/client`, `@/i18n/server`, or `@/i18n/translator`. Only a type may come from `use-intl`."
+          },
+          {
+            "name": "use-intl/core",
+            "allowTypeImports": true,
+            "message": "Import `getTranslator` from `@/i18n/translator`. Only a type may come from `use-intl/core`."
+          },
+          {
+            "name": "valibot",
+            "allowTypeImports": true,
+            "message": "Import `v` and the helpers from `@/lib/validation`: their messages are translation keys."
+          },
+          { "name": "use-intl/react", "message": "Import the hooks from `@/i18n/client`." },
+          {
+            "name": "next/navigation",
+            "importNames": ["redirect", "permanentRedirect"],
+            "message": "Import `redirect` from `@/i18n/navigation`: it adds the locale prefix. For a target outside `app/[locale]/`, disable this rule on the line."
+          },
+          {
+            "name": "cloudflare:workers",
+            "importNames": ["tracing"],
+            "message": "Open a span with `withSpan` from `@/utils/trace`. A direct `enterSpan` records no exception."
+          }
+        ]
+      }
+    ],
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
     "anti-slop/no-chained-type-assertions": "error",
@@ -159,8 +199,27 @@
       // Test doubles stand in for partial SDK clients and bindings.
       "files": ["**/*.test.ts", "**/*.test.tsx", "tests/**"],
       "rules": {
-        "anti-slop/no-chained-type-assertions": "off"
+        "anti-slop/no-chained-type-assertions": "off",
+        "no-restricted-imports": "off",
+        "project/kv-put-requires-ttl": "off",
+        "project/no-class-or-enum": "off",
+        "project/server-only-for-bindings": "off"
       }
+    },
+    {
+      // Pages are server components by definition, so the guard adds nothing there.
+      "files": ["src/app/**/page.tsx"],
+      "rules": { "project/server-only-for-bindings": "off" }
+    },
+    {
+      // These modules are the wrappers that every other module must import.
+      "files": ["src/i18n/**", "src/utils/trace.ts", "src/lib/validation.ts"],
+      "rules": { "no-restricted-imports": "off", "project/refresh-only-next-router": "off" }
+    },
+    {
+      // Node build scripts and stubs: no React tree, no KV, and no client bundle.
+      "files": ["scripts/**"],
+      "rules": { "project/no-class-or-enum": "off" }
     }
   ]
 }

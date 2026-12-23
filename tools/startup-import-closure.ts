@@ -1,5 +1,4 @@
-// Mechanizes the closure walk that `docs/worker-hot-path-and-bundle-size.md` describes by hand:
-// from an entry the Worker evaluates on every cold isolate, which source modules does it reach by
+// The closure walk: from an entry the Worker evaluates on every cold isolate, which source modules does it reach by
 // *static* import? `import()` is skipped — that is the whole point of moving a cost behind one.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";

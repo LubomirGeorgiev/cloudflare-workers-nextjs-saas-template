@@ -11,8 +11,11 @@ jobs:
       contents: read
     name: Lint, typecheck, and unit tests
     steps:
+      # The parent commit lets the migration test count the new migrations of this commit.
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
 
       - name: Set up dependencies
         uses: ./.github/actions/setup
@@ -25,6 +28,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm run typecheck
+
+      - name: Check generated binding types
+        run: pnpm run check:bindings
 
       - name: Unit tests
         run: pnpm run test:unit

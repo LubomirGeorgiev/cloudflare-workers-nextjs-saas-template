@@ -174,7 +174,7 @@ test("keeps the session endpoint out of every cache", async () => {
 
 // A public page renders on every request. `src/proxy.ts` owns the locale redirect and the locale
 // cookie, and a shared-cache hit would skip it, so no page may carry a `public` policy. The data
-// behind the page is what KV caches — see docs/edge-caching.md.
+// behind the page is what KV caches.
 test.each([
   ["landing page", "/"],
   ["docs entry", SEEDED_DOCS_ENTRY_PATH],
@@ -193,7 +193,7 @@ test.each([
 
 // The second layer, and the reason the first one stays off: the page itself is stored inside the
 // Worker under a synthetic key, so a warm anonymous request skips the render while the response the
-// visitor reads still carries the page's own uncacheable policy. See docs/edge-caching.md.
+// visitor reads still carries the page's own uncacheable policy.
 test("answers a warm anonymous docs request from the stored page", async () => {
   await fetchAppPath(SEEDED_DOCS_ENTRY_PATH, { headers: PAGE_HEADERS });
   const warm = await fetchAppPath(SEEDED_DOCS_ENTRY_PATH, { headers: PAGE_HEADERS });

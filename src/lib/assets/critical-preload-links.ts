@@ -6,7 +6,7 @@ import { lazyValue } from "@/utils/lazy-value";
 
 // Cloudflare replays the `Link` preloads of an HTML response as a 103 Early Hints response, so the
 // browser fetches the render-critical CSS and JS while the Worker is still rendering. The zone
-// setting has to be on as well; see the "Early Hints" section of docs/edge-caching.md.
+// setting has to be on as well; see docs/operations.md.
 
 /** Bounds the header. Only assets every page loads belong here, so the real list is far shorter. */
 const MAX_CRITICAL_PRELOAD_LINKS = 8;

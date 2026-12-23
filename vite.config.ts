@@ -24,7 +24,7 @@ const MARKDOWN_BUILD_ID =
 // Rolldown `codeSplitting` for the two server builds. The `$initial` tag matches only the entry's
 // static graph, so the "startup" group takes the cold-start modules and the "lazy" group takes the
 // rest. `entriesAware` then splits that rest by the dynamic entries that reach it, which is what
-// keeps an `await import()` boundary a boundary. See docs/worker-hot-path-and-bundle-size.md.
+// keeps an `await import()` boundary a boundary.
 // Vinext resolves its cacheability manifest to the literal external "./__vinext_cacheability_manifest.js",
 // which rolldown never rewrites per chunk. The startup chunk imports it, so it must sit at the
 // bundle root beside the manifest; every other chunk keeps vinext's `_next/static/` path.
@@ -136,7 +136,7 @@ export default defineConfig({
         name: "rsc",
         childEnvironments: ["ssr"],
       },
-      // The plugin read this variable itself up to 1.64; offline dev (docs/cursor-cloud-environment.md) needs it.
+      // The plugin read this variable itself up to 1.64; offline dev (docs/operations.md) needs it.
       remoteBindings: process.env.CLOUDFLARE_VITE_FORCE_LOCAL !== "true",
     }),
     tailwindcss(),

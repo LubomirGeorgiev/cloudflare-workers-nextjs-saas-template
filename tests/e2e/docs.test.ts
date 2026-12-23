@@ -315,7 +315,7 @@ test("renders the agent platform docs pages that are app routes", async () => {
   }
 });
 
-// The fork-extension guide lives in docs/extending-api-and-mcp.md in the repo, not as an app
+// The fork-extension guide lives in docs/operations.md in the repo, not as an app
 // route: a public page would get indexed on every deployed fork.
 test("does not serve the fork-extension guide as a public route", async () => {
   const response = await fetchAppPath("/docs/extending");

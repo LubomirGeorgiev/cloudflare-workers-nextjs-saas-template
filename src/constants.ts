@@ -88,7 +88,7 @@ export const MCP_DOCS_PATH = "/docs/mcp";
 
 // ---------------------------------------------------------------------------
 // Internal admin surface. These paths are not advertised anywhere public. Authorization comes from
-// `assertAdminPrincipal`, not from the paths being hidden. See docs/api-and-mcp-internals.md.
+// `assertAdminPrincipal`, not from the paths being hidden.
 // ---------------------------------------------------------------------------
 // The limit for an unvalidated scope string before the catalog check. Real scope names are shorter.
 export const API_SCOPE_NAME_MAX_LENGTH = 64;

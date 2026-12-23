@@ -183,7 +183,7 @@ export async function withdrawFromContract({
 /**
  * The resume job. Only the job whose run time equals `eu_resume_at` continues. It stops when done,
  * when staff must act and the receipt is sent, or at the maximum age. A failed reschedule throws,
- * so the queue retries the message. See docs/eu-withdrawal.md.
+ * so the queue retries the message.
  */
 export async function resumeWithdrawal({
   teamId,
@@ -327,7 +327,7 @@ async function claimWithdrawal({
   }
 }
 
-// Steps 4 to 9 (`docs/eu-withdrawal.md`). The receipt goes after the refund sum and before the credit
+// Steps 4 to 9. The receipt goes after the refund sum and before the credit
 // notes, so it states the amount this run refunds. A failed step before it cannot hold it back.
 async function receiptThenFinish({
   stripe,

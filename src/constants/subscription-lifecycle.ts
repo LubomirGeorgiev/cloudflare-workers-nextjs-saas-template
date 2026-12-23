@@ -152,9 +152,8 @@ export function mustPayOrCancel(status: string | null | undefined): boolean {
 }
 
 /**
- * The parameters for an immediate cancel of a subscription in `status`. Every cancel uses them,
- * except the EU withdrawal and the race and orphan cleanups. See "Billing" in
- * docs/account-suspension-and-blocklist.md for the Stripe defaults and the metered-billing rule.
+ * The parameters for an immediate cancel. With `invoice_now: false`, Stripe deletes pending
+ * prorations that the customer owes. If you add metered billing, never set `clear_usage` here.
  */
 export function cancelParamsForStatus(status: string | null | undefined): StripeCancelParams {
   return {

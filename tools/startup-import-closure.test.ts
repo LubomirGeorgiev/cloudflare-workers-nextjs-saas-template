@@ -17,8 +17,8 @@ interface StartupEntry {
 }
 
 // The exact startup graph of each entry, declared rather than measured: adding a line here is how a
-// change says "yes, every cold isolate should now evaluate this". See
-// `docs/worker-hot-path-and-bundle-size.md` for what each budget costs.
+// change says "yes, every cold isolate should now evaluate this". Move a
+// rare or heavy module behind `await import()` before you add it here.
 const STARTUP_ENTRIES: readonly StartupEntry[] = [
   {
     entry: "worker-entrypoint.ts",

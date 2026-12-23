@@ -23,7 +23,7 @@ export const MARKDOWN_PAGE_CACHE_CONTROL =
 
 // A `no-store` 303 dropped the whole cache entry, and every `vary: accept` variant with it, so one
 // agent request cold-flushed the page HTML for every visitor in that data center. Measured against
-// production, not inferred — the A/B probe is in docs/edge-caching.md. Storing makes it a variant.
+// production, not inferred. Storing makes it a variant.
 export const MARKDOWN_NEGOTIATION_CACHE_CONTROL =
   `public, max-age=0, s-maxage=${MARKDOWN_PAGE_CACHE_TTL_SECONDS}`;
 
@@ -70,7 +70,7 @@ export const EDGE_CACHED_METADATA_ROUTE_TAGS: Readonly<Record<string, string | n
 };
 
 // A stored copy of a rendered public page, kept in the Cache API under a synthetic key. Without a
-// zone purge, a purge reaches one data center, so other copies live this long. See "Two layers".
+// zone purge, a purge reaches one data center, so other copies live this long. See docs/edge-caching.md.
 export const EDGE_HTML_CACHE_TTL_SECONDS = 300;
 
 // With a zone purge, a CMS write reaches every data center. This bounds what no purge reaches: a

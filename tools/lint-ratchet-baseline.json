@@ -1,0 +1,496 @@
+{
+  "src/api/admin/index.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/api/index.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/api/middleware/problem-json.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/cms/[collection]/_components/cms-dynamic-field.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/cms/[collection]/_components/cms-entry-form.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/cms/[collection]/_components/version-history.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/cms/navigation/[siteKey]/_components/cms-navigation-tree-model.ts": {
+    "project(named-object-params)": 6
+  },
+  "src/app/[locale]/(app)/(admin)/admin/cms/tags/_components/tag-form.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/jobs/jobs-tables.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/app/[locale]/(app)/(admin)/admin/system/_components/system-actions.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/app/[locale]/(app)/(dashboard)/dashboard/teams/[teamSlug]/billing/_components/plan-cards.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/app/[locale]/(app)/(dashboard)/dashboard/teams/[teamSlug]/billing/billing.actions.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(app)/(dashboard)/dashboard/teams/[teamSlug]/team-page-guard.ts": {
+    "project(max-comment-lines)": 2
+  },
+  "src/app/[locale]/(app)/oauth/authorize/admin-verify-prompt.client.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(app)/oauth/authorize/authorize.actions.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(app)/oauth/authorize/consent.client.tsx": {
+    "project(max-comment-lines)": 2
+  },
+  "src/app/[locale]/(app)/oauth/authorize/page.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(auth)/_components/sso-buttons.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/forgot-password/forgot-password.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/reset-password/reset-password.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/sign-in/sign-in-auth.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(auth)/sign-in/sign-in.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/sign-up/sign-up.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/sso/google/callback/google-callback.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/team-invite/team-invite.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(auth)/verify-email/verify-email.client.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/app/[locale]/(marketing)/blog/[slug]/page.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(marketing)/blog/authors/[authorId]/page.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(marketing)/blog/tags/[slug]/page.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/app/[locale]/(marketing)/docs/_components/docs-navigation-chrome.tsx": {
+    "project(max-comment-lines)": 2
+  },
+  "src/app/[locale]/(marketing)/docs/api/_components/api-json-preview.tsx": {
+    "project(max-comment-lines)": 1,
+    "project(named-object-params)": 1
+  },
+  "src/app/[locale]/(marketing)/docs/api/_components/api-operation.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/[locale]/(marketing)/docs/api/_components/api-schema-fields.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/app/api/cms-images/[...path]/route.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/app/markdown/[collection]/[...path]/route.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/app/sitemap-alternates.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/api-keys/api-key-creation-dialog.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/api-keys/api-key-secret-panel.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/api-keys/scope-picker.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/app-sidebar-data.ts": {
+    "typescript(consistent-type-definitions)": 2
+  },
+  "src/components/blog-card.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/components/cms-entry-tags.tsx": {
+    "typescript(consistent-type-definitions)": 2
+  },
+  "src/components/cms-icon.tsx": {
+    "project(max-comment-lines)": 2
+  },
+  "src/components/credentials/credential-ledger.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/hairline-grid.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/highlighted-code.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/components/locale-switcher.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/nav-main.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/components/navigation.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/components/page-error-state.tsx": {
+    "project(max-comment-lines)": 1
+  },
+  "src/components/separator-with-text.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/streamed-metadata-hoister.tsx": {
+    "project(max-comment-lines)": 3
+  },
+  "src/components/theme-switch.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-extension/node-background-extension.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension.ts": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-node/image-upload-node/image-upload-node-extension.ts": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-templates/simple/simple-editor.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/components/tiptap-ui-primitive/badge/badge.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui-primitive/button/button.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/blockquote-button/use-blockquote.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/tiptap-ui/code-block-button/use-code-block.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/tiptap-ui/color-highlight-button/use-color-highlight.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/color-highlight-popover/color-highlight-popover.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/heading-button/use-heading.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/heading-dropdown-menu/heading-dropdown-menu.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/heading-dropdown-menu/use-heading-dropdown-menu.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/tiptap-ui/link-popover/link-popover.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/list-button/use-list.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/list-dropdown-menu/list-dropdown-menu.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/list-dropdown-menu/use-list-dropdown-menu.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/mark-button/use-mark.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/table-button/use-table.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/components/tiptap-ui/table-dropdown-menu/table-dropdown-menu.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/tiptap-ui/text-align-button/use-text-align.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/components/tiptap-ui/undo-redo-button/use-undo-redo.ts": {
+    "project(named-object-params)": 2
+  },
+  "src/components/ui/command.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/components/ui/form.tsx": {
+    "typescript(consistent-type-definitions)": 2
+  },
+  "src/components/ui/shiny-button.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/components/ui/sidebar.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/constants.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/constants/agent-clients.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/constants/docs-routes.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/hooks/use-before-unload.ts": {
+    "import(no-default-export)": 1,
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-composed-ref.ts": {
+    "import(no-default-export)": 1
+  },
+  "src/hooks/use-copy-to-clipboard.ts": {
+    "project(max-comment-lines)": 1,
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-element-rect.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-interval-when.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-is-breakpoint.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-scrolling.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/hooks/use-throttled-callback.ts": {
+    "project(named-object-params)": 1,
+    "import(no-default-export)": 1
+  },
+  "src/hooks/use-tiptap-editor.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/hooks/use-unmount.ts": {
+    "import(no-default-export)": 1
+  },
+  "src/hooks/useSignOut.ts": {
+    "import(no-default-export)": 1
+  },
+  "src/i18n/client-messages.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/client-namespaces.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/client-namespaces.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/localized-pathname.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/message-usage.test.ts": {
+    "project(max-comment-lines)": 2
+  },
+  "src/i18n/messages.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/navigation.client.tsx": {
+    "project(named-object-params)": 1
+  },
+  "src/i18n/plan-content.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/i18n/resolve-locale.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/icons/google.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/layouts/NavFooterLayout.tsx": {
+    "import(no-default-export)": 1
+  },
+  "src/lib/admin-alerts/admin-alerts.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/admin-alerts/record-admin-alert.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/admin/admin-api-keys.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/admin/teams.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/api/admin-scopes.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/api/principal.ts": {
+    "project(named-object-params)": 2
+  },
+  "src/lib/api/scopes.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/api/shared-service-imports.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/cms/cms-icons.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/cms/cms-models.ts": {
+    "typescript(consistent-type-definitions)": 3
+  },
+  "src/lib/cms/docs-route-search.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/cms/entry/helpers.ts": {
+    "project(named-object-params)": 2
+  },
+  "src/lib/cms/entry/mutations.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/cms/extract-text-from-content.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/cms/generate-seo-description.ts": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/lib/cms/icon-id-namespace.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/cms/tags/queries.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/cms/tags/types.ts": {
+    "typescript(consistent-type-definitions)": 2
+  },
+  "src/lib/cms/translate-entry.ts": {
+    "project(named-object-params)": 4
+  },
+  "src/lib/cms/valibot-to-field-config.ts": {
+    "typescript(consistent-type-definitions)": 2,
+    "project(named-object-params)": 1
+  },
+  "src/lib/markdown-pages/convert-html.ts": {
+    "project(named-object-params)": 4
+  },
+  "src/lib/oauth/edge/throttle-gates.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/oauth/grant-cap.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/oauth/kv-prefixes.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/og/og-image.tsx": {
+    "project(max-comment-lines)": 1,
+    "project(named-object-params)": 1
+  },
+  "src/lib/push/alert-comment-notify-job.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/safe-action.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/scheduler/jobs.ts": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/lib/scheduler/scheduler.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/lib/teams/team-writes.ts": {
+    "project(named-object-params)": 7
+  },
+  "src/lib/teams/trial-reservation-classification.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/lib/teams/trial-subscription.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/lib/tiptap-utils.ts": {
+    "typescript(consistent-type-definitions)": 1,
+    "project(named-object-params)": 8
+  },
+  "src/lib/try-catch.ts": {
+    "typescript(consistent-type-definitions)": 2
+  },
+  "src/lib/validation-messages.ts": {
+    "project(named-object-params)": 2
+  },
+  "src/lib/validation.ts": {
+    "project(named-object-params)": 2
+  },
+  "src/mcp/index.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/mcp/tool-overrides.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/proxy.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/schemas/api/admin.schema.ts": {
+    "project(max-comment-lines)": 3
+  },
+  "src/schemas/bounded-strings.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/schemas/cms-entry.schema.ts": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/types/cms-navigation.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/utils/api-key-format.test.ts": {
+    "project(max-comment-lines)": 1
+  },
+  "src/utils/auth.ts": {
+    "project(named-object-params)": 4
+  },
+  "src/utils/blog-author-url.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/email.tsx": {
+    "typescript(consistent-type-definitions)": 1
+  },
+  "src/utils/entitlements.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/format-date.ts": {
+    "project(named-object-params)": 3
+  },
+  "src/utils/kv-session.ts": {
+    "project(named-object-params)": 5
+  },
+  "src/utils/name-initials.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/plan-prices.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/stripe-webhook-handler.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/team-subscription.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/webauthn.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/with-rate-limit.ts": {
+    "project(named-object-params)": 1
+  },
+  "src/utils/with-user-rate-limit.ts": {
+    "project(named-object-params)": 1
+  },
+  "worker-entrypoint.ts": {
+    "project(max-comment-lines)": 5,
+    "project(named-object-params)": 1
+  }
+}

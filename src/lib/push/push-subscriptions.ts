@@ -97,6 +97,7 @@ export async function savePushSubscription(input: SavePushSubscriptionSchema): P
       target: pushSubscriptionTable.endpoint,
       set: {
         userId,
+        // Takes over a row of any channel. Before you add another writer, guard this upsert.
         channel: PUSH_CHANNELS.ADMIN,
         p256dh: input.keys.p256dh,
         auth: input.keys.auth,

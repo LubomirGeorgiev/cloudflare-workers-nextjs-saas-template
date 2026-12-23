@@ -45,7 +45,7 @@ Vinext is not a fork of Next.js and is not affiliated with Vercel. It is still e
 - **CMS.** Blog and docs collections with a TipTap editor, a docs navigation builder, an R2 media library, tags, drafts and scheduled posts, version history, and full-text docs search.
   - Sitemap, JSON-LD, generated OpenGraph images, `llms.txt`, and Markdown views of public pages (`.md` suffix or `Accept: text/markdown`).
 - **Email.** Transactional emails through Cloudflare Email Service, with a local preview (`pnpm email:preview`).
-- **Internationalization.** Localized URLs and JSON message catalogs (English and Spanish). See [docs/i18n-and-locale-routing.md](docs/i18n-and-locale-routing.md).
+- **Internationalization.** Localized URLs and JSON message catalogs (English and Spanish).
 - **Forms.** Valibot schemas shared by React Hook Form on the client and server actions on the server.
 - **UI.** Tailwind CSS, Shadcn UI and Base UI, light and dark mode.
 - **Data.** Drizzle ORM on Cloudflare D1, with generated migrations and a local SQLite database.
@@ -53,7 +53,7 @@ Vinext is not a fork of Next.js and is not affiliated with Vercel. It is still e
 
 ## Internationalization (i18n)
 
-[use-intl](https://www.npmjs.com/package/use-intl) supplies the translator and the React hooks. The locale routing and the server API live in `src/i18n/`. For the rules, see [docs/i18n-and-locale-routing.md](docs/i18n-and-locale-routing.md).
+[use-intl](https://www.npmjs.com/package/use-intl) supplies the translator and the React hooks. The locale routing and the server API live in `src/i18n/`.
 
 To add a locale (for example French):
 
@@ -111,7 +111,7 @@ The template ships a public machine surface next to the web app: a versioned RES
 
 **Public REST API.** A [Hono](https://hono.dev/) app mounted at `/api/v1` ([`src/api/`](src/api)). Handlers call the same `src/lib/**` service functions as the app's server actions. Requests are authenticated by a bearer credential, rate limited per credential by the app's shared KV limiter (`RATE_LIMITS.API_AUTHED` / `RATE_LIMITS.API_ANON` in [`src/utils/with-rate-limit.ts`](src/utils/with-rate-limit.ts)), and failures come back as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents whose `code` member is a stable, untranslated identifier.
 
-**OpenAPI + docs.** `GET /api/v1/openapi.json` is generated from the Valibot request/response schemas in [`src/schemas/api/`](src/schemas/api) and the `describeRoute` metadata on each route. The server renders the reference at `/docs/api` from that document. Its only client JavaScript is a filter over the endpoints. `/docs/authentication`, `/docs/api/errors`, and `/docs/mcp` cover credentials, error codes, and agent setup. Add `.md` to a public page URL to get Markdown, or send `Accept: text/markdown` to the page URL and the Worker redirects there. `/llms.txt` points agents at the spec, MCP endpoint, and docs tree. To extend the API and MCP in a fork, see [`docs/extending-api-and-mcp.md`](docs/extending-api-and-mcp.md).
+**OpenAPI + docs.** `GET /api/v1/openapi.json` is generated from the Valibot request/response schemas in [`src/schemas/api/`](src/schemas/api) and the `describeRoute` metadata on each route. The server renders the reference at `/docs/api` from that document. Its only client JavaScript is a filter over the endpoints. `/docs/authentication`, `/docs/api/errors`, and `/docs/mcp` cover credentials, error codes, and agent setup. Add `.md` to a public page URL to get Markdown, or send `Accept: text/markdown` to the page URL and the Worker redirects there. `/llms.txt` points agents at the spec, MCP endpoint, and docs tree. To extend the API and MCP in a fork, see [docs/operations.md](docs/operations.md#where-a-fork-adds-its-own-api).
 
 **API keys.** Users create keys under **Settings → API & MCP**, teams under team settings (gated by the `MANAGE_API_KEYS` team permission). A key carries scopes and an optional expiry, its secret is displayed once, and only a hash plus the last characters are stored. Keys are cached in KV for a few minutes with the same version/TTL discipline as sessions, so revocation is immediate locally and propagates in about a minute. The prefixes live at the top of [`src/constants.ts`](src/constants.ts) — **rebrand them when forking**, because secret scanners attribute a leaked key to whoever owns the prefix.
 
@@ -221,9 +221,7 @@ Bindings worth knowing about when you fork:
 
 ## Production deployment
 
-The source of truth for preparing and deploying this template to production is the repo-local AI agent skill at `.agents/skills/prepare-cloudflare-production-deployment/SKILL.md`.
-
-That skill covers Cloudflare resource provisioning with [Cloudflare MCP](https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/), GitHub Actions secrets and variables with the [GitHub CLI](https://cli.github.com/), `wrangler.jsonc` binding updates, Worker secrets, Turnstile, Email Sending, and deployment verification.
+Follow [docs/operations.md](docs/operations.md). Run `pnpm check:production` before the first deploy: it lists each template value that is left.
 
 ### Preflight for the `team_security_hardening` migration (existing databases only)
 

@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import"],
+  "jsPlugins": ["./tools/oxlint-rules/index.js"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "project/max-comment-lines": "error",
+    "project/named-object-params": "error",
+    "typescript/consistent-type-definitions": ["error", "interface"],
+    "import/no-default-export": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "project/named-object-params": "off" }
+    },
+    {
+      // The framework loads these files by their default export.
+      "files": [
+        "src/app/**/{page,layout,error,not-found,loading,template,opengraph-image,sitemap,robots}.{ts,tsx}",
+        "src/proxy.ts",
+        "worker-entrypoint.ts"
+      ],
+      "rules": { "import/no-default-export": "off" }
+    }
+  ]
+}

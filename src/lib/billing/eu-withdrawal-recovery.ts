@@ -22,7 +22,7 @@ import { getStripeId } from "@/utils/stripe-id";
 import { reconcileTeamFromSubscription } from "@/utils/team-subscription";
 
 // The two paths that repair a withdrawal outside its resume chain: the daily scan for a chain that
-// the queue dropped, and the `refund.failed` webhook. `docs/eu-withdrawal.md` has the rules.
+// the queue dropped, and the `refund.failed` webhook.
 
 // The recovery scan reads at most this many search pages of this size, and re-enqueues this many
 // chains at a time.

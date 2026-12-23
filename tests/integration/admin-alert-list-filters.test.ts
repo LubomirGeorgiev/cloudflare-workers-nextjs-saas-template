@@ -49,6 +49,8 @@ const db = getDB();
 const NOW = new Date("2026-06-01T12:00:00.000Z");
 const HOUR_IN_MS = DAY_IN_MS / 24;
 const SEED_BATCH_SIZE = 50;
+// The cap test seeds 1000 rows, which takes 4 s on an idle machine and over 15 s on a busy one.
+const SEED_TEST_TIMEOUT_MS = 60_000;
 
 const KINDS = Object.keys(ADMIN_ALERT_KINDS) as AdminAlertKind[];
 const INTERNAL_KIND = kindWith({ source: ADMIN_ALERT_SOURCES.INTERNAL });
@@ -556,5 +558,5 @@ describe("listAdminAlertMachines", () => {
     } finally {
       await db.delete(adminAlertTable).where(like(adminAlertTable.subjectId, `${goneCheckPrefix}%`));
     }
-  });
+  }, SEED_TEST_TIMEOUT_MS);
 });

@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 
 import { callStripe, STRIPE_OPERATIONS, stripeErrorName } from "@/lib/billing/stripe-call";
 
-// The writes to the withdrawal record, which is Stripe metadata (`docs/eu-withdrawal.md`), and the
+// The writes to the withdrawal record, which is Stripe metadata, and the
 // log line of a failed step. The keys are in `src/constants/eu-withdrawal.ts`; the reader is
 // `readWithdrawalMetadata` in `eu-withdrawal-selectors.ts`.
 

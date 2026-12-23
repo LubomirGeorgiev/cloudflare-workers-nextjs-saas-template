@@ -19,7 +19,7 @@ import { getStripeId } from "@/utils/stripe-id";
 import { reconcileTeamFromSubscription } from "@/utils/team-subscription";
 
 // The Stripe writes of the withdrawal: the cancel, the void of what could still bill (step 5), and
-// the credit notes that refund (step 8). `docs/eu-withdrawal.md` has the steps.
+// the credit notes that refund (step 8).
 
 // Invoices of one subscription since its start. A withdrawal happens within weeks of the start.
 const INVOICE_LIST_LIMIT = 100;

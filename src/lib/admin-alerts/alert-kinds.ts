@@ -1,5 +1,6 @@
 // The one registry of admin alert kinds. To add a kind, add one entry here and call
-// `recordAdminAlert` next to the log line of the failure (docs/admin-alerts.md).
+// `recordAdminAlert` next to the log line of the failure. Add a kind only when a person can act on
+// it. A refusal, a rate limit, or a retry that will succeed belongs in the logs.
 
 export const ADMIN_ALERT_SEVERITIES = {
   ERROR: "error",
