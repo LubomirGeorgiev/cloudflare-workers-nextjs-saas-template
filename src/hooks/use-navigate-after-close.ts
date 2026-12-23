@@ -51,6 +51,7 @@ export function useNavigateAfterClose(close: () => void): NavigateAfterClose {
     cancel()
 
     if (pendingHref) {
+      // oxlint-disable-next-line project/refresh-only-next-router -- The rendered `<a href>` already has the locale prefix.
       router.push(pendingHref)
     }
   }, [cancel, router])

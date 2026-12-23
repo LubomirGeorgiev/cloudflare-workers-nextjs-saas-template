@@ -1,7 +1,7 @@
 /**
  * Shared shape of every generated OpenGraph card. Keep this file import-free: Vinext imports every
  * `opengraph-image.tsx` statically, so each cold isolate evaluates them. The renderer stays behind
- * `await import()`. See docs/worker-hot-path-and-bundle-size.md.
+ * `await import()`.
  */
 
 // 1200x630 is the ratio Facebook/X/LinkedIn/Slack all crop to without letterboxing.

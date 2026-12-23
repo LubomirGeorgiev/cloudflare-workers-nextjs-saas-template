@@ -694,8 +694,8 @@ describe("worker edge integration", () => {
 
 // ---------------------------------------------------------------------------
 // Stored public HTML. A warm anonymous page request is answered from `caches.default` under a
-// synthetic key, while the visitor's own response keeps the page's `no-store` policy. See
-// docs/edge-caching.md; the gate itself lives in `src/lib/edge/edge-html-cache.ts`.
+// synthetic key, while the visitor's own response keeps the page's `no-store` policy. The
+// gate itself lives in `src/lib/edge/edge-html-cache.ts`.
 // ---------------------------------------------------------------------------
 describe("edge HTML page cache", () => {
   const PAGE_PATH = "/blog";
@@ -782,6 +782,126 @@ describe("edge HTML page cache", () => {
     expect(edgeCacheStatus(hit)).toBe(EDGE_HTML_CACHE_STATUS.HIT);
     expect(innerFetchMock).toHaveBeenCalledOnce();
     await expect(hit.text()).resolves.toBe(PAGE_BODY);
+  });
+
+  describe("a purge that overlaps a render", () => {
+    const OLD_BODY = "<html><body>Old</body></html>";
+    // The DOM lib types `caches` without the Workers-only `default`, which workerd provides here.
+    const edgeCache = (caches as CacheStorage & { default: Cache }).default;
+    const match = edgeCache.match.bind(edgeCache);
+    const put = edgeCache.put.bind(edgeCache);
+
+    function isMarkerKey(request: RequestInfo | URL): boolean {
+      return String(request).includes("/__edge-html-purge/");
+    }
+
+    function renderOldPageDuringPurge() {
+      innerFetchMock.mockImplementationOnce(async () => {
+        await purgeEdgeHtmlPages({ pathnames: [PAGE_PATH] });
+
+        return htmlPageResponse({ body: OLD_BODY });
+      });
+    }
+
+    async function expectNoStoredCopy() {
+      const next = await fetchPage(PAGE_PATH);
+
+      expect(edgeCacheStatus(next)).toBe(EDGE_HTML_CACHE_STATUS.MISS);
+      await expect(next.text()).resolves.toBe(PAGE_BODY);
+      expect(edgeCacheStatus(await fetchPage(PAGE_PATH))).toBe(EDGE_HTML_CACHE_STATUS.HIT);
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    test("never stores the old page", async () => {
+      renderOldPageDuringPurge();
+      const putSpy = vi.spyOn(edgeCache, "put");
+
+      await fetchPage(PAGE_PATH);
+
+      expect(putSpy.mock.calls.filter(([request]) => !isMarkerKey(request))).toEqual([]);
+      await expectNoStoredCopy();
+    });
+
+    test("deletes the old page when the purge runs during the store", async () => {
+      innerFetchMock.mockImplementationOnce(async () => htmlPageResponse({ body: OLD_BODY }));
+      let purged = false;
+      vi.spyOn(edgeCache, "put").mockImplementation(async (request, response) => {
+        if (!purged && !isMarkerKey(request)) {
+          purged = true;
+          await purgeEdgeHtmlPages({ pathnames: [PAGE_PATH] });
+        }
+
+        await put(request, response);
+      });
+
+      await fetchPage(PAGE_PATH);
+
+      expect(purged).toBe(true);
+      await expectNoStoredCopy();
+    });
+
+    test("cannot run between the render and a slow first marker read", async () => {
+      let markerIsKnown = false;
+      vi.spyOn(edgeCache, "match").mockImplementation(async (request) => {
+        const stored = await match(request);
+
+        if (isMarkerKey(request) && !markerIsKnown) {
+          await scheduler.wait(20);
+          markerIsKnown = true;
+        }
+
+        return stored;
+      });
+      innerFetchMock.mockImplementationOnce(async () => {
+        expect(markerIsKnown).toBe(true);
+
+        return htmlPageResponse();
+      });
+
+      await fetchPage(PAGE_PATH);
+
+      expect(innerFetchMock).toHaveBeenCalledOnce();
+    });
+
+    test("still counts when the first marker write fails", async () => {
+      renderOldPageDuringPurge();
+      vi.spyOn(edgeCache, "put").mockRejectedValueOnce(new Error("cache down"));
+
+      await fetchPage(PAGE_PATH);
+
+      await expectNoStoredCopy();
+    });
+
+    test.each([
+      ["before the render", 1],
+      ["before the store", 2],
+      ["after the store", 3],
+    ])("a failed marker read %s serves the page and leaves no stored copy", async (_label, failedRead) => {
+      let markerReads = 0;
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      vi.spyOn(edgeCache, "match").mockImplementation(async (request) => {
+        if (isMarkerKey(request)) {
+          markerReads += 1;
+
+          if (markerReads === failedRead) {
+            throw new Error("cache down");
+          }
+        }
+
+        return match(request);
+      });
+
+      const page = await fetchPage(PAGE_PATH);
+
+      expect(page.status).toBe(200);
+      await expect(page.text()).resolves.toBe(PAGE_BODY);
+      expect(markerReads).toBe(failedRead);
+      vi.restoreAllMocks();
+      await expectNoStoredCopy();
+    });
   });
 
   test("a hit reports the age of the stored copy, and a miss reports none", async () => {

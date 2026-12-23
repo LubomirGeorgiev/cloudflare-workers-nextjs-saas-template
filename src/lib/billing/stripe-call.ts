@@ -2,8 +2,8 @@ import "server-only";
 
 import { withSpan } from "@/utils/trace";
 
-// One span and one log line for each Stripe call of the billing flows ("Upstream Failures"
-// in CLAUDE.md). The error goes back to the caller unchanged, so its handling stays the same.
+// One span and one log line for each Stripe call of the billing flows. The
+// error goes back to the caller unchanged, so its handling stays the same.
 
 const STRIPE_CALL_SPAN_NAME = "app.stripe.call";
 const STRIPE_OPERATION_ATTRIBUTE = "app.stripe.operation";

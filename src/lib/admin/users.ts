@@ -227,7 +227,7 @@ async function revokeInternalOAuthGrants(userId: string): Promise<number> {
 /**
  * The only code that writes `user.role`. Order: write the role, revoke internal keys and grants,
  * then refresh sessions last so no bearer snapshot outlives its revocation. A banned account cannot
- * be promoted. See "The internal admin surface" in docs/api-and-mcp-internals.md.
+ * be promoted.
  */
 export async function setUserRole({
   userId,

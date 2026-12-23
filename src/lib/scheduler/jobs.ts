@@ -189,7 +189,7 @@ const teamInvitationEmailJobPayloadSchema = v.object({
 
 // The two staff notices. They have no `locale`, because both are in English (see their templates
 // in `src/utils/email.tsx`). They have no field for the internal reason, so it cannot reach the
-// email. See "The two reasons" in docs/account-suspension-and-blocklist.md.
+// email.
 const banNoticeEmailJobPayloadSchema = v.object({
   to: nonEmptyString,
   template: v.literal(EMAIL_TEMPLATE_TYPES.BAN_NOTICE),

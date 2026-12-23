@@ -26,6 +26,12 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      # A fresh install runs `cf-typegen`, which hides stale committed types from `check:bindings`.
+      - name: Check generated binding types
+        run: |
+          git diff --exit-code -- worker-configuration.d.ts
+          pnpm run check:bindings
+
       - name: Unit tests
         run: pnpm run test:unit
 

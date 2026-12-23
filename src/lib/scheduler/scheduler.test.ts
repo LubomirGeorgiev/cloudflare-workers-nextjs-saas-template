@@ -6,6 +6,7 @@ const { getDBMock } = vi.hoisted(() => ({
   getDBMock: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({
   getDB: getDBMock,
 }));

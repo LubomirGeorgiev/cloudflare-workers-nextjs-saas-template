@@ -2,8 +2,7 @@ import { MAX_EMAIL_DOMAIN_LABELS } from "@/constants";
 import { normalizeEmail } from "@/lib/validation";
 
 // The parser for blocklist patterns. The Valibot schema, the admin service, and the matcher all use
-// it, so the form cannot accept a pattern that the matcher does not recognize. See "The blocklist
-// pattern format" in docs/account-suspension-and-blocklist.md.
+// it, so the form cannot accept a pattern that the matcher does not recognize.
 
 export const BLOCKED_EMAIL_KINDS = {
   EMAIL: "email",

@@ -18,8 +18,8 @@ import { callStripe, classifyStripeError, STRIPE_OPERATIONS } from "@/lib/billin
 import { getStripeId } from "@/utils/stripe-id";
 import { reconcileTeamFromSubscription } from "@/utils/team-subscription";
 
-// The Stripe writes of the withdrawal: the cancel, the void of what could still bill (step 5), and
-// the credit notes that refund (step 8). `docs/eu-withdrawal.md` has the steps.
+// The Stripe writes of the withdrawal: the cancel, the void of what could still bill, and the credit
+// notes that refund.
 
 // Invoices of one subscription since its start. A withdrawal happens within weeks of the start.
 const INVOICE_LIST_LIMIT = 100;
@@ -33,8 +33,8 @@ const WITHDRAWAL_CANCEL_COMMENT = "EU right of withdrawal: the consumer withdrew
 const REFUNDABLE_PAYMENT_TYPES: ReadonlySet<string> = new Set(["payment_intent", "charge"]);
 
 /**
- * Steps 4 to 6 and the refund sum of step 8. The invoice read comes after the cancel, so it sees
- * every payment that landed before Stripe stopped collecting. A failure comes back as its result.
+ * The cancel, the voids, the team row, and the refund sum. The invoice read comes after the cancel,
+ * so it sees every payment that landed before Stripe stopped collecting. A failure is a result.
  */
 export async function prepareRefunds(params: {
   stripe: WithdrawalRefundsStripe;
@@ -52,7 +52,7 @@ export async function prepareRefunds(params: {
 }
 
 /**
- * Step 8: one credit note with a refund per invoice that still owes one. An invoice with no charge,
+ * One credit note with a refund per invoice that still owes one. An invoice with no charge,
  * a refused credit note, or a refund above what Stripe can still credit goes to staff. The other
  * refunds still go out. The caller logs and marks the staff case.
  */

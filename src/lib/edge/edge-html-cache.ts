@@ -32,6 +32,11 @@ import { mapInBatches } from "@/utils/map-in-batches";
 /** Key space of the stored copies. Never a route: no request ever carries this prefix. */
 const EDGE_HTML_CACHE_KEY_PREFIX = "/__edge-html";
 
+/** Key of the last purge in this data center. Every purge writes a new value under it. */
+const PURGE_MARKER_KEY_PREFIX = "/__edge-html-purge";
+// Longer than any render, so a render that overlaps a purge always finds the marker.
+const PURGE_MARKER_CACHE_CONTROL = "public, max-age=600";
+
 // Keyed on our own domain, not on the request's: every hostname that reaches this Worker serves the
 // same page, and the purge — which runs without a request — then names the very same key.
 const EDGE_HTML_CACHE_KEY_SCHEME = "https://";
@@ -119,6 +124,40 @@ function buildEdgeHtmlCachePurgePrefix(servedPathname: string): string {
 /** The purge handle for one stored page. Same input as the key, so the two can never disagree. */
 function buildEdgeHtmlCacheTag(servedPathname: string): string {
   return `${EDGE_HTML_CACHE_TAG_PREFIX}:${getBuildId()}:${servedPathname}`.replaceAll(",", "");
+}
+
+function buildPurgeMarkerKey(): string {
+  return `${EDGE_HTML_CACHE_KEY_SCHEME}${SITE_DOMAIN}${PURGE_MARKER_KEY_PREFIX}/${getBuildId()}`;
+}
+
+/** The last purge in this data center: `null` for none, `undefined` when the read failed. */
+type PurgeMarker = string | null | undefined;
+
+/**
+ * Await it before the render starts: a read that ends after a purge returns the new marker, and
+ * `storeEdgeHtmlPage` then cannot see that a purge ran in between. Never throws.
+ */
+export async function readEdgeHtmlPurgeMarker(): Promise<PurgeMarker> {
+  try {
+    const marker = await getEdgeHtmlCache()?.match(buildPurgeMarkerKey());
+
+    return marker ? await marker.text() : null;
+  } catch (error) {
+    console.error("Edge HTML purge marker read failed", error);
+
+    return undefined;
+  }
+}
+
+// One retry: without the marker, a render that overlaps this purge can store the old page again.
+async function writePurgeMarker(cache: EdgeCache): Promise<void> {
+  const write = () => cache.put(buildPurgeMarkerKey(), new Response(crypto.randomUUID(), {
+    headers: { "cache-control": PURGE_MARKER_CACHE_CONTROL },
+  }));
+
+  await write().catch(write).catch((error: unknown) => {
+    console.error("purgeEdgeHtmlPages: purge marker write failed", error);
+  });
 }
 
 // A small parser here, because the only other cookie parsers are Hono's, and this warm read path
@@ -305,15 +344,19 @@ function isStorableHtmlPage(response: Response): boolean {
 export function storeEdgeHtmlPage({
   ctx,
   entry,
+  purgeMarker,
   response,
 }: {
   ctx: ExecutionContext;
   entry: EdgeHtmlCacheEntry;
+  /** `readEdgeHtmlPurgeMarker()` from before the render. */
+  purgeMarker: PurgeMarker;
   response: Response;
 }): Response {
   const cache = getEdgeHtmlCache();
 
-  if (!cache || !entry.storable || !isStorableHtmlPage(response)) {
+  // Without the marker, nothing shows that this render is newer than the last purge.
+  if (!cache || purgeMarker === undefined || !entry.storable || !isStorableHtmlPage(response)) {
     return response;
   }
 
@@ -339,11 +382,25 @@ export function storeEdgeHtmlPage({
     headers.set("cache-control", selectEdgeHtmlCacheControl({
       zonePurgeConfigured: await isZonePurgeConfiguredForStore(),
     }));
+
+    // Before the put too, so the usual overlap never makes the old page visible. Do not await the
+    // cancel: it settles only when the visitor's half of the stream is cancelled too.
+    if ((await readEdgeHtmlPurgeMarker()) !== purgeMarker) {
+      void body?.cancel();
+      return;
+    }
+
     await cache.put(entry.key, new Response(body, {
       headers,
       status: response.status,
       statusText: response.statusText,
     }));
+
+    // The put waits for the whole streamed body, so a purge can run during it. A purge that starts
+    // after this check deletes the copy itself. A failed read counts as a purge.
+    if ((await readEdgeHtmlPurgeMarker()) !== purgeMarker) {
+      await cache.delete(entry.key);
+    }
   })().catch((error: unknown) => {
     console.error("Edge HTML cache write failed", error);
   }));
@@ -411,6 +468,9 @@ export async function purgeEdgeHtmlPages({
       tags.add(buildEdgeHtmlCacheTag(servedPathname));
     }
   }
+
+  // Before the deletes, so a render that stores its page after them finds the new marker.
+  await writePurgeMarker(cache);
 
   let failedDeletes = 0;
   let lastDeleteError: unknown;

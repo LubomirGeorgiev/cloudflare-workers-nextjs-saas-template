@@ -57,7 +57,7 @@ export async function getCmsNavigationEntryPaths({
   }
 }
 
-// Loaded once per call, never per chunk (docs/worker-hot-path-and-bundle-size.md).
+// Loaded once per call, never per chunk.
 async function loadNavigationPathLookup() {
   const [{ getDB }, { cmsEntryTable, cmsNavigationItemTable }, { and, eq, inArray }] =
     await Promise.all([import("@/db"), import("@/db/schema"), import("drizzle-orm")]);

@@ -145,6 +145,21 @@ test("every operation has a unique operationId and an agent-readable description
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+// Each operationId is the name of an MCP tool that a client already configured. Add new ones freely.
+// To rename or remove one is a breaking change of the public contract, so ask a human first.
+const PUBLISHED_OPERATION_IDS = [
+  "acceptMyInvitation", "createApiKey", "createTeam", "createTeamInvitation", "getCredential", "getMe",
+  "getTeam", "getTeamBilling", "listApiKeys", "listMyInvitations", "listMySessions", "listTeamInvitations",
+  "listTeamMembers", "listTeamRoles", "listTeams", "removeTeamMember", "revokeApiKey", "revokeMySession",
+  "revokeTeamInvitation", "updateApiKey", "updateMe", "updateTeam",
+];
+
+test("keeps every published operationId", () => {
+  const ids = operations().map(({ operation }) => operation.operationId);
+
+  expect(PUBLISHED_OPERATION_IDS.filter((id) => !ids.includes(id))).toEqual([]);
+});
+
 // Phase 4 reads this metadata to hide tools a credential's scopes cannot reach, so an operation
 // with no declared scope would leak into every tool list.
 test("every operation declares a scope from the catalog for both schemes", () => {

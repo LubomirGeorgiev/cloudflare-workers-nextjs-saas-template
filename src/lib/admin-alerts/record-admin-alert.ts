@@ -167,7 +167,7 @@ async function storeAdminAlert({
 
 // A post-commit effect: the row is stored, so a failed send must not fail the record. The push
 // sweep in `handleSchedulerCron` sends the job again later. The import is lazy: a new delivery is
-// rare, so a caller on a hot path does not load the queue graph (docs/worker-hot-path-and-bundle-size.md).
+// rare, so a caller on a hot path does not load the queue graph.
 async function enqueueAlertPush({ alertId, kind }: { alertId: string; kind: AdminAlertKind }): Promise<void> {
   try {
     const { enqueueAdminAlertPushes } = await import("@/lib/scheduler/enqueue");

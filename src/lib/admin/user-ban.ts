@@ -30,7 +30,9 @@ import { mapInBatches } from "@/utils/map-in-batches";
 
 // Ban and unban one account. A ban keeps the row and removes every way to authenticate. These
 // functions do not authorize, the same as `./users.ts`. Always put a guard in front of them.
-// See docs/account-suspension-and-blocklist.md.
+
+// A ban keeps memberships, because an unban could not tell which ones it turned off. It promotes no
+// new owner, because a silent grant is worse than a frozen team.
 
 // Mirrors the shared `GRANT_REVOKE_BATCH_SIZE` in `@/lib/oauth/connected-apps`, which this file
 // can only reach through `loadConnectedApps()`: a static import of it breaks the OpenAPI generator.
@@ -504,9 +506,8 @@ async function readBanStamp({
 }
 
 /**
- * Ban one account. Keep the step order. See "The ban order" in
- * docs/account-suspension-and-blocklist.md. A second ban repeats only the cleanup, which is the
- * only retry for a failed cleanup step.
+ * Ban one account. Keep the step order: purge the principal caches after the revocations, or a
+ * rebuilt snapshot stays valid. A second ban repeats only the cleanup, which is its only retry.
  */
 export async function banUser({
   userId,

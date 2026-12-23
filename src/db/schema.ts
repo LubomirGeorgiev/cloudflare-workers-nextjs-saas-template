@@ -108,7 +108,7 @@ export type UserBanEventAction = "ban" | "unban";
 export const userBanEventTable = sqliteTable("user_ban_event", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `bevt_${createRandomId()}`).notNull(),
   userId: text().notNull().references(() => userTable.id),
@@ -140,7 +140,7 @@ export const userBanEventTable = sqliteTable("user_ban_event", {
 export const bannedEmailTable = sqliteTable("banned_email", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `bmail_${createRandomId()}`).notNull(),
   // "email" | "domain" | "domain-suffix". Plain text, not an enum: a SQLite CHECK constraint
@@ -163,7 +163,7 @@ export const bannedEmailTable = sqliteTable("banned_email", {
 export const adminAlertTable = sqliteTable("admin_alert", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `aal_${createRandomId()}`).notNull(),
   // Plain text, not an enum: a SQLite CHECK constraint would force a table rebuild to extend the set.
@@ -197,7 +197,7 @@ export const adminAlertTable = sqliteTable("admin_alert", {
 export const adminAlertCommentTable = sqliteTable("admin_alert_comment", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `aac_${createRandomId()}`).notNull(),
   // Plain text, not an FK: the alert purge deletes the comments in the same D1 batch as the alert.
@@ -218,7 +218,7 @@ export const adminAlertCommentTable = sqliteTable("admin_alert_comment", {
 export const pushSubscriptionTable = sqliteTable("push_subscription", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `psub_${createRandomId()}`).notNull(),
   userId: text().notNull().references(() => userTable.id),
@@ -241,7 +241,7 @@ export const pushSubscriptionTable = sqliteTable("push_subscription", {
 export const adminPushDeviceSettingTable = sqliteTable("admin_push_device_setting", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `apds_${createRandomId()}`).notNull(),
   pushSubscriptionId: text().notNull().references(() => pushSubscriptionTable.id, { onDelete: "cascade" }),
@@ -263,7 +263,7 @@ export const adminPushDeviceSettingTable = sqliteTable("admin_push_device_settin
 export const adminNotificationPreferenceTable = sqliteTable("admin_notification_preference", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `anp_${createRandomId()}`).notNull(),
   userId: text().notNull().references(() => userTable.id),
@@ -285,7 +285,7 @@ export function createHeartbeatCheckId(): string {
 export const heartbeatCheckTable = sqliteTable("heartbeat_check", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(createHeartbeatCheckId).notNull(),
   // The slug in the ping URL.
@@ -456,7 +456,7 @@ export const teamInvitationTable = sqliteTable("team_invitation", {
 export const teamTrialReservationTable = sqliteTable("team_trial_reservation", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `ttrl_${createRandomId()}`).notNull(),
   userId: text().notNull().references(() => userTable.id),
@@ -493,7 +493,7 @@ export const teamTrialReservationTable = sqliteTable("team_trial_reservation", {
 export const apiKeyTable = sqliteTable("api_key", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `akey_${createRandomId()}`).notNull(),
   userId: text().notNull().references(() => userTable.id),
@@ -526,7 +526,7 @@ export type OAuthAppRegistrationSource = "cimd" | "dcr" | "portal";
 export const oauthAppTable = sqliteTable("oauth_app", {
   ...commonColumns,
   // Runtime default instead of commonColumns' SQL DEFAULT: new tables must not introduce
-  // database-level defaults (see CLAUDE.md D1 schema-change safety).
+  // database-level defaults (schema-safety.test.ts).
   updateCounter: integer().$defaultFn(() => 0).$onUpdate(() => sql`updateCounter + 1`),
   id: text().primaryKey().$defaultFn(() => `oapp_${createRandomId()}`).notNull(),
   // The provider's client identifier; for CIMD clients this is the metadata document URL.

@@ -76,6 +76,7 @@ vi.mock("@cloudflare/workers-oauth-provider", () => ({
 
 vi.mock("@/lib/edge/edge-html-cache", () => ({
   readEdgeHtmlPage: readEdgeHtmlPageMock,
+  readEdgeHtmlPurgeMarker: async () => null,
   resolveEdgeHtmlCacheEntry: resolveEdgeHtmlCacheEntryMock,
   storeEdgeHtmlPage: ({ response }: { response: Response }) => response,
 }));

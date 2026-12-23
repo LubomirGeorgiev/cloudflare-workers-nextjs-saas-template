@@ -112,7 +112,7 @@ export function selectCmsPagePurgeReads({
 /**
  * Which pages one CMS invalidation drops. Pure: the caller does the reads it needs first.
  * It also names each known page under a subtree, because the local delete cannot match a prefix.
- * The rules are in "The purge" in `docs/edge-caching.md`.
+ * `docs/edge-caching.md` has the limits of a purge.
  */
 export function selectCmsPagePurgeTargets({
   allEntries,

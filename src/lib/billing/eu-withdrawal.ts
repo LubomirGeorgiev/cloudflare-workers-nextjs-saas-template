@@ -183,7 +183,7 @@ export async function withdrawFromContract({
 /**
  * The resume job. Only the job whose run time equals `eu_resume_at` continues. It stops when done,
  * when staff must act and the receipt is sent, or at the maximum age. A failed reschedule throws,
- * so the queue retries the message. See docs/eu-withdrawal.md.
+ * so the queue retries the message.
  */
 export async function resumeWithdrawal({
   teamId,
@@ -284,7 +284,7 @@ export function withdrawalSignerName({
   return (fullName || email).slice(0, NAME_MAX_LENGTH);
 }
 
-// Step 3: save the resume job, then write the claim with that job's run time. A failed claim
+// Save the resume job, then write the claim with that job's run time. A failed claim
 // may still have landed (a lost response, a fast double click), so read the subscription again.
 async function claimWithdrawal({
   stripe,
@@ -327,8 +327,8 @@ async function claimWithdrawal({
   }
 }
 
-// Steps 4 to 9 (`docs/eu-withdrawal.md`). The receipt goes after the refund sum and before the credit
-// notes, so it states the amount this run refunds. A failed step before it cannot hold it back.
+// The cancel and the refund sum, the receipt, the credit notes, then the completed mark. The receipt
+// goes before the credit notes, so it states the amount this run refunds. A failed step before it cannot hold it back.
 async function receiptThenFinish({
   stripe,
   subscription,
@@ -373,7 +373,7 @@ async function receiptThenFinish({
   return { result, receiptSent };
 }
 
-// Step 7, with its failure logged. Returns whether a receipt is now marked as sent.
+// `ensureReceipt` with its failure logged. Returns whether a receipt is now marked as sent.
 async function sendReceipt({
   receipt,
   ...params
@@ -391,7 +391,7 @@ async function sendReceipt({
 }
 
 /**
- * Step 7: send the receipt when a withdrawal is recorded and none is marked as sent, then mark it.
+ * Send the receipt when a withdrawal is recorded and none is marked as sent, then mark it.
  * Returns whether a receipt is now marked. A second receipt after a failed mark beats none.
  */
 async function ensureReceipt({
