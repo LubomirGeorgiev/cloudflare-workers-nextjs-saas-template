@@ -12,6 +12,7 @@ Know these limits before you design a change that visitors must see:
 - KV needs about 60 s to reach all data centers, and an isolate keeps a tag answer for 60 s more. A render just after a purge can read the old value and store it again. This is why each CMS write sends a delayed second purge.
 - The Cache API delete reaches one data center. The zone purge reaches the others, but only with an API token, and Cloudflare limits it to 5 per minute on the Free plan.
 - So a purge gives "soon", with the TTL as the limit. It does not give "on the next load, everywhere".
+- A purge writes a marker, so a render that overlaps it does not store its page. The marker covers only the data center that runs the purge.
 - No purge reaches a browser. Do not raise a browser `max-age` on content that can change.
 
 Rules:

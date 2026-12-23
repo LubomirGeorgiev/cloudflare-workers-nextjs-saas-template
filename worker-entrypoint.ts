@@ -475,9 +475,8 @@ async function readEdgeHtmlPageLookup({
     };
   }
 
-  // Starts before the render. A fault here must not fail the page, so it only skips the store.
-  const purgeMarker = cache.readEdgeHtmlPurgeMarker();
-  purgeMarker.catch(() => undefined);
+  // Awaited here, so the render cannot read old data before the marker is known.
+  const purgeMarker = await cache.readEdgeHtmlPurgeMarker();
 
   return {
     kind: "miss",
