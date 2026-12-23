@@ -1,3 +1,5 @@
+import { resolveInitializer } from "./resolve-variable.js"
+
 const TTL_KEYS = new Set(["expirationTtl", "expiration"])
 
 const MESSAGE =
@@ -8,10 +10,14 @@ function getPropertyName(node) {
 }
 
 // Matches `kv.put`, `env.KV_STORE.put`, and `workerEnv.OAUTH_KV.put`. R2 and the Cache API also have a `put`.
-function isKvReceiver(node) {
+function hasKvName(node) {
   const name = node?.type === "MemberExpression" ? getPropertyName(node.property) : getPropertyName(node)
 
   return name !== null && /^kv$|KV$|^KV_|_KV_|Kv$/.test(name)
+}
+
+function isKvReceiver({ sourceCode, node }) {
+  return hasKvName(node) || (node.type === "Identifier" && hasKvName(resolveInitializer({ sourceCode, identifier: node })))
 }
 
 function mayHoldTtl(options) {
@@ -40,7 +46,7 @@ export const kvPutRequiresTtlRule = {
         if (
           callee?.type === "MemberExpression" &&
           getPropertyName(callee.property) === "put" &&
-          isKvReceiver(callee.object) &&
+          isKvReceiver({ sourceCode: context.sourceCode, node: callee.object }) &&
           !mayHoldTtl(node.arguments[2])
         ) {
           context.report({ node, message: MESSAGE })

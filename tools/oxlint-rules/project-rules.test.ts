@@ -25,12 +25,14 @@ const CASES: RuleCase[] = [
       "await env.KV_STORE.put(key, value, { ...ttl });",
       "await env.MEDIA_BUCKET.put(key, value);",
       "await caches.default.put(request, response);",
+      "const store = env.MEDIA_BUCKET; await store.put(key, value);",
     ],
     invalid: [
       "await kv.put(key, value);",
       "await env.KV_STORE.put(key, value);",
       "await workerEnv.OAUTH_KV.put(key, value, { metadata });",
       "await sessionKv.put(key, value, {});",
+      "const store = env.KV_STORE; await store.put(key, value);",
     ],
   },
   {
@@ -43,10 +45,24 @@ const CASES: RuleCase[] = [
     valid: [
       "import { useRouter } from 'next/navigation'; const router = useRouter(); router.refresh();",
       "import { useRouter } from '@/i18n/navigation'; const router = useRouter(); router.push('/a');",
+      "import { useRouter as useNext } from 'next/navigation'; import { useRouter } from '@/i18n/navigation'; function A() { const router = useNext(); router.refresh(); } function B() { const router = useRouter(); router.push('/a'); }",
     ],
     invalid: [
       "import { useRouter } from 'next/navigation'; const router = useRouter(); router.push('/a');",
       "import { useRouter as useNext } from 'next/navigation'; const r = useNext(); r.replace('/a');",
+    ],
+  },
+  {
+    rule: "replica-read-needs-cache",
+    valid: [
+      "async function a() { 'use cache: remote'; return getReadReplicaDB(); }",
+      "const a = async () => { 'use cache: remote'; return getReadReplicaDB(); };",
+      "async function a() { 'use cache: remote'; return ids.map(() => getReadReplicaDB()); }",
+    ],
+    invalid: [
+      "async function a() { 'use cache: remote'; return getReadReplicaDB(); } async function b() { return getReadReplicaDB(); }",
+      "async function a() { 'use cache: remote'; } const b = () => getReadReplicaDB();",
+      "async function a() { 'use cache'; return getReadReplicaDB(); }",
     ],
   },
   {

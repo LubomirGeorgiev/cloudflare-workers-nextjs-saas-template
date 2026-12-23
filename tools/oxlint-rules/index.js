@@ -10,6 +10,7 @@ import { noNextLinkInTranslatablePagesRule } from "./no-next-link-in-translatabl
 import { noObjectParamsInReactCacheRule } from "./no-object-params-in-react-cache.js"
 import { noUnusedModuleExportsRule } from "./no-unused-module-exports.js"
 import { refreshOnlyNextRouterRule } from "./refresh-only-next-router.js"
+import { replicaReadNeedsCacheRule } from "./replica-read-needs-cache.js"
 import { requireFormMethodPostRule } from "./require-form-method-post.js"
 import { serverOnlyForBindingsRule } from "./server-only-for-bindings.js"
 
@@ -30,6 +31,7 @@ const plugin = {
     "no-object-params-in-react-cache": noObjectParamsInReactCacheRule,
     "no-unused-module-exports": noUnusedModuleExportsRule,
     "refresh-only-next-router": refreshOnlyNextRouterRule,
+    "replica-read-needs-cache": replicaReadNeedsCacheRule,
     "require-form-method-post": requireFormMethodPostRule,
     "server-only-for-bindings": serverOnlyForBindingsRule,
   },

@@ -221,7 +221,7 @@ Bindings worth knowing about when you fork:
 
 ## Production deployment
 
-Follow [docs/operations.md](docs/operations.md). Run `pnpm check:production` before the first deploy: it lists each template value that is left.
+Follow [docs/operations.md](docs/operations.md). Run `pnpm check:production` before the first deploy: it lists the template names, IDs, and domains that are left.
 
 ### Preflight for the `team_security_hardening` migration (existing databases only)
 

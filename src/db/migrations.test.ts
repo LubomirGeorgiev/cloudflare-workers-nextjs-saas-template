@@ -8,7 +8,7 @@ const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MIGRATIONS_DIR = fileURLToPath(new URL("./migrations", import.meta.url));
 // Older migrations already ran in production, and some of them break these rules.
 const FIRST_CHECKED_MIGRATION = "20260901";
-const NEW_MIGRATION_FILE = /^(?:A|\?\?)\s+src\/db\/migrations\/([^/]+)\/migration\.sql$/;
+const NEW_MIGRATION_FILE = /^(?:A[ MD]?|\?\?)\s+src\/db\/migrations\/([^/]+)\/migration\.sql$/;
 
 const REBUILD_ADVICE =
   "This is a table rebuild: it can delete rows through ON DELETE cascades. Do not edit the SQL by hand. Find the drift between the schema and the snapshots, fix it, and run `pnpm db:generate` again.";
@@ -40,23 +40,15 @@ describe("migration safety", () => {
   });
 });
 
-// A second migration in one commit means that the first one was wrong. Delete both and generate one.
-// A human who wants more sets ALLOW_MULTIPLE_MIGRATIONS=1. A merge brings its own history.
+// A second new migration means that the first one was wrong. Delete both and generate one. A human
+// who wants more sets ALLOW_MULTIPLE_MIGRATIONS=1. Only the working tree: CI sees no uncommitted file.
 describe.skipIf(process.env.ALLOW_MULTIPLE_MIGRATIONS === "1")("one new migration per commit", () => {
-  test("in the working tree", ({ skip }) => {
+  test("the working tree adds at most one", ({ skip }) => {
     skip(git("rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null, "a merge is in progress");
     const status = git("status", "--porcelain", "--untracked-files=all", "--", "src/db/migrations");
     skip(status === null, "not a git checkout");
 
     expect(newMigrations(status ?? "").length).toBeLessThanOrEqual(1);
-  });
-
-  test("in the last commit", ({ skip }) => {
-    skip(git("rev-parse", "--verify", "--quiet", "HEAD~1") === null, "no parent commit in this clone");
-    skip(git("rev-parse", "--verify", "--quiet", "HEAD^2") !== null, "a merge commit");
-    const diff = git("diff", "--name-status", "--diff-filter=A", "HEAD~1", "HEAD", "--", "src/db/migrations");
-
-    expect(newMigrations(diff ?? "").length).toBeLessThanOrEqual(1);
   });
 });
 

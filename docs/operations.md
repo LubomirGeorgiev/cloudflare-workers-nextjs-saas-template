@@ -7,7 +7,7 @@ This document is for the person who runs a deployment. The code and the tests ho
 1. Do the steps in "Things to change and customize before deploying to production" in [README.md](../README.md).
 2. Create a D1 database, one KV namespace, an R2 bucket, and a queue. Write their IDs and names to [wrangler.jsonc](../wrangler.jsonc). Both KV bindings use the same namespace.
 3. Set `account_id` and `vars.CLOUDFLARE_ACCOUNT_ID` to the same account.
-4. Run `pnpm cf-typegen`. Then run `pnpm check:production`. It lists each template value that is left.
+4. Run `pnpm cf-typegen`. Then run `pnpm check:production`. It lists the template names, IDs, and domains that are left.
 5. Set the secrets and the variables in the table below.
 6. Push to `main`. GitHub Actions runs the checks, applies the migrations, and deploys.
 7. Watch the run with `gh run watch`. If it fails, run `gh run view <run-id> --log-failed`.
@@ -39,7 +39,7 @@ Create the API token at <https://dash.cloudflare.com/profile/api-tokens>. Use th
 
 - **Email Sending**: add the subdomain `notifications.<host>` to the production zone. Send mail from it.
 - **Early Hints**: turn it on under Speed > Optimization > Content Optimization. No code can turn it on.
-- **Stripe webhook**: add `charge.dispute.created` and `refund.failed` to an endpoint that exists. `pnpm stripe:setup --with-webhook` adds them only to a new endpoint.
+- **Stripe webhook**: add `charge.dispute.created` and `refund.failed` to an endpoint that exists. `pnpm stripe:setup --with-webhook https://<host>/api/stripe/webhook` adds them only to a new endpoint.
 
 ## Caches
 
@@ -51,7 +51,7 @@ Create the API token at <https://dash.cloudflare.com/profile/api-tokens>. Use th
 
 Replication is off by default. To turn it on, open the database in the dashboard and select Settings > Enable Read Replication. Measure it together with `placement.mode`, because both solve the same problem.
 
-To turn it off, set `REPLICA_SESSION_CONSTRAINT` in `src/db/index.ts` to `"first-primary"`. Then run `npx wrangler d1 read-replication disable <database>`.
+To turn it off, set `REPLICA_SESSION_CONSTRAINT` in `src/db/index.ts` to `"first-primary"`. Then turn it off in the same dashboard setting.
 
 If a page shows an old row after a publish, purge the CMS cache tag again. A replica can lag when the cache fills.
 
@@ -65,7 +65,7 @@ Each `snapshot.json` holds the whole schema. An upstream snapshot does not know 
 4. Point `prevIds` to the new parent. Keep the upstream `id`.
 5. Run `drizzle-kit check`, `pnpm db:generate`, and `pnpm test:e2e`. No drift must remain.
 
-A merge can bring more than one migration. Run its unit tests with `ALLOW_MULTIPLE_MIGRATIONS=1`.
+The migration test permits more than one new migration while a merge is in progress. For a squash merge, run the unit tests with `ALLOW_MULTIPLE_MIGRATIONS=1` before you commit.
 
 ## Where a fork adds its own API
 

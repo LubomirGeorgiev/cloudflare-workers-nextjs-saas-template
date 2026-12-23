@@ -1,7 +1,19 @@
+import { resolveDefinition, resolveInitializer } from "./resolve-variable.js"
+
 const NAVIGATION_METHODS = new Set(["push", "replace", "prefetch"])
 
 const MESSAGE =
   "This router comes from `next/navigation`, which adds no locale prefix. Import `useRouter` from `@/i18n/navigation`. Keep `next/navigation` only for `refresh()` and for targets outside `app/[locale]/`."
+
+function isNextUseRouter({ sourceCode, identifier }) {
+  const definition = resolveDefinition({ sourceCode, identifier })
+
+  return (
+    definition?.type === "ImportBinding" &&
+    definition.parent?.source.value === "next/navigation" &&
+    definition.node.imported?.name === "useRouter"
+  )
+}
 
 export const refreshOnlyNextRouterRule = {
   meta: {
@@ -10,34 +22,26 @@ export const refreshOnlyNextRouterRule = {
     schema: [],
   },
   create(context) {
-    let hookName = null
-    const routerNames = new Set()
+    const { sourceCode } = context
 
     return {
-      ImportDeclaration(node) {
-        if (node.source.value !== "next/navigation") {
-          return
-        }
-
-        for (const specifier of node.specifiers) {
-          if (specifier.type === "ImportSpecifier" && specifier.imported.name === "useRouter") {
-            hookName = specifier.local.name
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (hookName !== null && node.init?.type === "CallExpression" && node.init.callee.name === hookName && node.id.type === "Identifier") {
-          routerNames.add(node.id.name)
-        }
-      },
       CallExpression(node) {
         const callee = node.callee
 
         if (
-          callee.type === "MemberExpression" &&
-          callee.object.type === "Identifier" &&
-          routerNames.has(callee.object.name) &&
-          NAVIGATION_METHODS.has(callee.property.name)
+          callee.type !== "MemberExpression" ||
+          callee.object.type !== "Identifier" ||
+          !NAVIGATION_METHODS.has(callee.property.name)
+        ) {
+          return
+        }
+
+        const router = resolveInitializer({ sourceCode, identifier: callee.object })
+
+        if (
+          router?.type === "CallExpression" &&
+          router.callee.type === "Identifier" &&
+          isNextUseRouter({ sourceCode, identifier: router.callee })
         ) {
           context.report({ node, message: MESSAGE })
         }

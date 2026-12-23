@@ -47,6 +47,7 @@
     "project/no-d1-transaction": "error",
     "project/no-import-in-loop": "error",
     "project/refresh-only-next-router": "error",
+    "project/replica-read-needs-cache": "error",
     "project/server-only-for-bindings": "error",
     "no-restricted-imports": [
       "error",

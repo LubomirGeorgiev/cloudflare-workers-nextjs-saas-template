@@ -24,12 +24,13 @@ interface OwnedPattern {
 const OWNED_PATTERNS: OwnedPattern[] = [
   {
     rule: "Only `setUserRole` writes `user.role`: it also revokes the internal keys, grants, and devices of a demoted admin.",
-    pattern: /update\(userTable\)\s*\.set\(\{\s*role\b/,
+    // A spread or a variable in `set()` still passes.
+    pattern: /update\(userTable\)\s*\.set\(\{[^}]*\brole\b/,
     owners: ["src/lib/admin/users.ts"],
   },
   {
     rule: "Only the ban service writes `user.bannedAt`: a ban must also revoke every credential, in a fixed order.",
-    pattern: /\.set\(\{\s*bannedAt\b/,
+    pattern: /\.set\(\{[^}]*\bbannedAt\b/,
     owners: ["src/lib/admin/user-ban.ts"],
   },
   {
@@ -122,19 +123,6 @@ test("directory names are lowercase with dashes", () => {
   const plainSegments = segments.filter((segment) => !segment.startsWith("["));
 
   expect([...new Set(plainSegments)].filter((segment) => !/^(?:_?[a-z0-9.-]+|\([a-z0-9-]+\))$/.test(segment))).toEqual([]);
-});
-
-test("only a cached function reads from a D1 replica, because a replica can lag the last write", () => {
-  const offenders = sources
-    .filter(({ file }) => file !== "src/db/index.ts")
-    .flatMap(({ file, source }) =>
-      [...source.matchAll(/getReadReplicaDB\(\)/g)]
-        .map(({ index }) => source.slice(source.slice(0, index).search(/function (?!.*function )[^]*$/), index))
-        .filter((functionBody) => !functionBody.includes('"use cache: remote"'))
-        .map(() => file),
-    );
-
-  expect(offenders).toEqual([]);
 });
 
 test("the internal ban reason never reaches the email or its queue payload", () => {

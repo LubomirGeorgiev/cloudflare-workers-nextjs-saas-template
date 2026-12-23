@@ -1,8 +1,10 @@
 // Style rules that old code still breaks. `tools/lint-ratchet-baseline.json` holds the count per file
-// and rule. A higher count fails, so new code follows the rule and old code needs no rewrite.
+// and rule. Any other count fails: a higher one is new, and a lower one must lower the baseline.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+import { countByFileAndRule, findRegressions, findStaleEntries } from "./utils/lint-ratchet.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CONFIG_PATH = ".oxlintrc.ratchet.json";
@@ -20,9 +22,8 @@ if (process.argv.includes("--update")) {
 }
 
 const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
-const regressions = findings.filter(
-  ({ file, rule }) => counts[file][rule] > (baseline[file]?.[rule] ?? 0),
-);
+const regressions = findRegressions({ findings, counts, baseline });
+const staleEntries = findStaleEntries({ counts, baseline });
 
 for (const { file, line, rule, message } of regressions) {
   console.error(`${file}:${line} ${rule}: ${message}`);
@@ -31,6 +32,15 @@ for (const { file, line, rule, message } of regressions) {
 if (regressions.length > 0) {
   console.error("\nFix the new finding in each file above. The list also shows the old findings of that file.");
   console.error("Only for a file rename or an upstream merge, run `node scripts/lint-ratchet.mjs --update`.");
+  process.exit(1);
+}
+
+if (staleEntries.length > 0) {
+  for (const { file, rule, permitted, count } of staleEntries) {
+    console.error(`${file} ${rule}: the baseline permits ${permitted}, and the code has ${count}`);
+  }
+
+  console.error("\nRun `node scripts/lint-ratchet.mjs --update` to lower the baseline, so the old findings cannot come back.");
   process.exit(1);
 }
 
@@ -55,15 +65,4 @@ function runOxlint() {
       message,
     }))
     .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-}
-
-function countByFileAndRule(items) {
-  const result = {};
-
-  for (const { file, rule } of items) {
-    result[file] ??= {};
-    result[file][rule] = (result[file][rule] ?? 0) + 1;
-  }
-
-  return result;
 }

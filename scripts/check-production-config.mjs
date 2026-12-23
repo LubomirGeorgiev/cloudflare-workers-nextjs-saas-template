@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 
-import { resolveDeployedSiteUrl } from "./utils/deploy-site-url.mjs";
 import { parseWranglerConfig } from "./utils/parse-wrangler.mjs";
 import { findProductionConfigProblems } from "./utils/production-config.mjs";
 
@@ -8,7 +7,7 @@ const problems = findProductionConfigProblems({
   packageJson: JSON.parse(readFileSync("package.json", "utf8")),
   wrangler: parseWranglerConfig(),
   constantsSource: readFileSync("src/constants.ts", "utf8"),
-  siteUrl: resolveDeployedSiteUrl(),
+  siteUrlOverride: process.env.NEXT_PUBLIC_SITE_URL,
 });
 
 if (problems.length > 0) {
@@ -16,4 +15,4 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-console.log("The production configuration has no template values left.");
+console.log("This check found no problem in the production configuration.");
