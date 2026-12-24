@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,7 +110,8 @@ const CASES: RuleCase[] = [
   },
 ];
 
-const directory = mkdtempSync(path.join(tmpdir(), "project-rules-"));
+// The macOS temp folder is a symlink, and oxlint matches no `overrides` path through a symlink.
+const directory = realpathSync(mkdtempSync(path.join(tmpdir(), "project-rules-")));
 const reportedFiles = lintAllCases();
 
 afterAll(() => {
