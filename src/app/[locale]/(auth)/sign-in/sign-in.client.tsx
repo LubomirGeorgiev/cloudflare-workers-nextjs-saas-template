@@ -66,12 +66,10 @@ function PasskeyAuthenticationButton({ redirectPath }: PasskeyAuthenticationButt
 
       const { data: options, serverError } = await generateOptions();
 
-      if (serverError) {
-        throw new Error(serverError.message);
-      }
-
-      if (!options) {
-        throw new Error(t("toastPasskeyOptionsError"));
+      if (serverError || !options) {
+        dismissLoadingToast();
+        toast.error(serverError?.message ?? t("toastPasskeyOptionsError"));
+        return;
       }
 
       const authenticationResponse = await startAuthentication({
@@ -84,7 +82,8 @@ function PasskeyAuthenticationButton({ redirectPath }: PasskeyAuthenticationButt
     } catch (error) {
       console.error("Passkey authentication error:", error);
       dismissLoadingToast();
-      toast.error(error instanceof Error ? error.message : t("toastPasskeyAuthError"));
+      // The browser writes its error text for developers, in English.
+      toast.error(t("toastPasskeyAuthError"));
     } finally {
       setIsAuthenticating(false);
     }

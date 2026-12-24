@@ -91,7 +91,6 @@ const SignUpPage = ({ redirectPath }: SignUpClientProps) => {
       try {
         const attResp = await startRegistration({
           optionsJSON: data.optionsJSON,
-          useAutoRegister: true,
         });
         completePasskeyRegistration({ response: attResp, returnTo: redirectPath });
       } catch (error: unknown) {
@@ -364,7 +363,7 @@ const SignUpPage = ({ redirectPath }: SignUpClientProps) => {
                 </Button>
               </div>
               {!isRegistering && (
-                <p className="text-xs text-muted text-center mt-4">
+                <p className="text-xs text-muted-foreground text-center mt-4">
                   {t("passkeyHelpText")}
                 </p>
               )}

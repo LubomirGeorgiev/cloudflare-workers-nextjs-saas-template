@@ -45,7 +45,8 @@ function PasskeyRegistrationButton({ email, className, onSuccess }: PasskeyRegis
       const optionsResult = await generateOptions({ email });
 
       if (optionsResult?.serverError || !optionsResult?.data) {
-        throw new Error(optionsResult?.serverError?.message || t("toastOptionsError"));
+        toast.error(optionsResult?.serverError?.message ?? t("toastOptionsError"));
+        return;
       }
 
       // Start the registration process in the browser
@@ -60,7 +61,8 @@ function PasskeyRegistrationButton({ email, className, onSuccess }: PasskeyRegis
       });
 
       if (verificationResult?.serverError) {
-        throw new Error(verificationResult.serverError.message);
+        toast.error(verificationResult.serverError.message);
+        return;
       }
 
       toast.success(t("toastRegisterSuccess"));
@@ -68,7 +70,8 @@ function PasskeyRegistrationButton({ email, className, onSuccess }: PasskeyRegis
       router.refresh();
     } catch (error) {
       console.error("Passkey registration error:", error);
-      toast.error(error instanceof Error ? error.message : t("toastRegisterError"));
+      // The browser writes its error text for developers, in English.
+      toast.error(t("toastRegisterError"));
     } finally {
       setIsRegistering(false);
     }
