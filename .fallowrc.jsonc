@@ -45,7 +45,22 @@
       "tests/**"
     ]
   },
-  "duplicates": {
+  // Version 4 lowers these rules to warnings, which do not fail `pnpm check`. Keep them as errors.
+  "rules": {
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error",
+    "unused-file": "error"
+  },
+  "duplication": {
     "ignore": [
       // Vendored upstream rules (see tools/oxlint/anti-slop/UPSTREAM.md). Upstream owns their structure.
       "tools/oxlint/anti-slop/**",
